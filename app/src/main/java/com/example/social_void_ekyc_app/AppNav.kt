@@ -1,0 +1,316 @@
+package com.example.social_void_ekyc_app
+
+import android.util.Log
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.social_void_ekyc_app.screen.CreatePinScreen
+import com.example.social_void_ekyc_app.screen.EkycScreen.EkycResultScreen
+import com.example.social_void_ekyc_app.screen.EnterPinScreen
+import com.example.social_void_ekyc_app.screen.HomeScreen
+import com.example.social_void_ekyc_app.screen.LoginScreen
+import com.example.social_void_ekyc_app.screen.VerificationResultScreen
+import com.example.social_void_ekyc_app.ui.screens.EkycWaitScreen
+import com.example.social_void_ekyc_app.viewmodel.EkycReaderState
+import com.example.social_void_ekyc_app.viewmodel.EkycViewModel
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.social_void_ekyc_app.viewmodel.EkycUiEvent
+import kotlinx.coroutines.delay
+
+import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
+
+sealed class Route(val path: String) {
+    data object Login : Route("login")
+    data object CreatePin : Route("create_pin")
+    data object EnterPin : Route("enter_pin")
+    data object Home : Route("home")
+    data object EKycWait : Route("ekyc_wait")
+    data object EKycResult : Route("ekyc_result")
+    data object VerificationResult : Route("verification-result")
+}
+
+@Composable
+fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()) {
+    val ui by appVm.ui.collectAsState()
+
+    // สร้าง EkycViewModel ที่ scope ระดับ AppNav เพื่อให้ใช้ร่วมกันได้
+    val ekycViewModel: EkycViewModel = viewModel()
+
+    NavHost(navController = nav, startDestination = Route.Home.path) {
+        composable(Route.Login.path) {
+            LoginScreen(
+                ui = ui,
+                onLogin = { u, p ->
+                    appVm.login(u, p) { res ->
+                        when (res) {
+                            is LoginResult.Success ->
+                                if (res.firstLogin) {
+                                    nav.navigate(Route.CreatePin.path) {
+                                        popUpTo(0)
+                                    }
+                                } else {
+                                    nav.navigate(Route.EnterPin.path) {
+                                        popUpTo(0)
+                                    }
+                                }
+                            is LoginResult.Failure -> appVm.showToast(res.message)
+                        }
+                    }
+                }
+            )
+        }
+
+        composable(Route.CreatePin.path) {
+            CreatePinScreen(
+                onSubmit = { pin ->
+                    appVm.createPin(pin) { ok ->
+                        if (ok) nav.navigate(Route.Home.path) {
+                            popUpTo(0)
+                            launchSingleTop = true
+                        }
+                    }
+                },
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Route.EnterPin.path) {
+            EnterPinScreen(
+                onSubmit = {
+                    nav.navigate(Route.Home.path) {
+                        popUpTo(0)
+                        launchSingleTop = true
+                    }
+                },
+                onForgot = { /* TODO */ },
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Route.Home.path) {
+            HomeScreen(
+                onClickEKyc = { nav.navigate(Route.EKycWait.path) },
+                onClickCheckStatus = { /* TODO 3.2 */ }
+            )
+        }
+
+        // eKYC: Waiting/Reading
+        composable(Route.EKycWait.path) {
+            val ekycState by ekycViewModel.state.collectAsState()
+            val context = LocalContext.current
+
+            // Handle UI events (Toasts)
+            LaunchedEffect(Unit) {
+                ekycViewModel.events.collect { event ->
+                    when (event) {
+                        is EkycUiEvent.Toast -> {
+                            Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+
+            // Navigate to result when card reading is successful
+            LaunchedEffect(ekycState) {
+                Log.d("AppNav", "EkycWait - Current state: ${ekycState::class.simpleName}")
+
+                if (ekycState is EkycReaderState.Success) {
+                    Log.d("AppNav", "Card read success, navigating to result")
+                    nav.navigate(Route.EKycResult.path)
+                }
+            }
+
+            EkycWaitScreen(
+                ekycViewModel = ekycViewModel,
+                onBack = { nav.popBackStack() },
+                onCardReadSuccess = { cardData: ThaiIdCardData ->
+                    // Navigation จะถูกจัดการใน LaunchedEffect ข้างบน
+                    Log.d("AppNav", "onCardReadSuccess called with: ${cardData.thName}")
+                }
+            )
+        }
+
+        // eKYC: Result
+        composable(Route.EKycResult.path) {
+            val ekyc = appVm.ekyc.collectAsState().value
+            val ekycState by ekycViewModel.state.collectAsState()
+            val context = LocalContext.current
+
+            LaunchedEffect(ekycState) {
+                Log.d("AppNav", "EkycResult - Current state: ${ekycState::class.simpleName}")
+            }
+
+            // เช็คว่ามีข้อมูลบัตรจาก EkycViewModel หรือไม่
+            when (val currentState = ekycState) {
+                is EkycReaderState.Success -> {
+                    val cardData = currentState.cardData
+
+                    // Toast ข้อมูลที่อ่านได้
+                    LaunchedEffect(cardData) {
+                        val message = """
+                            อ่านบัตรสำเร็จ!
+                            ชื่อ: ${cardData.thName}
+                            เลขบัตร: ${cardData.cid}
+                            วันเกิด: ${cardData.birth}
+                        """.trimIndent()
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    }
+
+                    EkycResultScreen(
+                        cardData = cardData, // ส่งข้อมูลบัตรไปยัง EkycResultScreen
+                        state = ekyc,
+                        onConfirm = { method -> appVm.savePayout(method) },
+                        onClose = {
+                            // รีเซ็ต state ของ EkycViewModel เมื่อปิดหน้า
+                            ekycViewModel.clearError()
+                            nav.navigate(Route.Home.path) {
+                                popUpTo(0)
+                                launchSingleTop = true
+                            }
+                        },
+                        onSimRemoveCard = {
+                            ekycViewModel.simulateRemoveCard()
+                            nav.navigate(Route.EKycWait.path) {
+                                popUpTo(Route.EKycResult.path) {
+                                    inclusive = true
+                                }
+                            }
+                        },
+                        onNavigateToResult = { isSuccess ->
+                            nav.navigate("${Route.VerificationResult.path}/$isSuccess") {
+                                popUpTo(Route.EKycResult.path) {
+                                    inclusive = true
+                                }
+                            }
+                        }
+                    )
+                }
+
+                is EkycReaderState.Error -> {
+                    // Toast error message
+                    LaunchedEffect(currentState.message) {
+                        Toast.makeText(
+                            context,
+                            "เกิดข้อผิดพลาด: ${currentState.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+
+                    // กลับไปหน้า EkycWait เมื่อเกิด error
+                    LaunchedEffect(Unit) {
+                        delay(2000) // รอให้ user อ่าน toast
+                        nav.navigate(Route.EKycWait.path) {
+                            popUpTo(Route.EKycResult.path) {
+                                inclusive = true
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = Color.Red
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "เกิดข้อผิดพลาด",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = currentState.message,
+                                fontSize = 14.sp,
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    // ถ้าไม่มีข้อมูลบัตร ให้กลับไปหน้า EkycWait
+                    LaunchedEffect(Unit) {
+                        Log.w("AppNav", "No card data found, state: ${currentState::class.simpleName}")
+                        Toast.makeText(context, "ไม่พบข้อมูลบัตร กลับไปหน้าอ่านบัตร", Toast.LENGTH_SHORT).show()
+                        nav.navigate(Route.EKycWait.path) {
+                            popUpTo(Route.EKycResult.path) {
+                                inclusive = true
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator()
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "กำลังตรวจสอบข้อมูลบัตร...",
+                                fontSize = 14.sp,
+                                color = Color.Gray
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // result
+        composable("${Route.VerificationResult.path}/{isSuccess}") { backStackEntry ->
+            val isSuccess = backStackEntry.arguments?.getString("isSuccess")?.toBoolean() ?: false
+            VerificationResultScreen(
+                isSuccess = isSuccess,
+                onRetryVerification = {
+                    nav.navigate(Route.EKycWait.path) {
+                        popUpTo(Route.Home.path)
+                    }
+                },
+                onBackToHome = {
+                    nav.navigate(Route.Home.path) {
+                        popUpTo(0)
+                        launchSingleTop = true
+                    }
+                },
+                onStartNewSession = {
+                    nav.navigate(Route.EKycWait.path) {
+                        popUpTo(Route.Home.path)
+                    }
+                }
+            )
+        }
+    }
+}

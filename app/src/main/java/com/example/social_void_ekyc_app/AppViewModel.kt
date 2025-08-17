@@ -1,0 +1,121 @@
+package com.example.social_void_ekyc_app
+
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.social_void_ekyc_app.data.model.IdCard
+import com.example.social_void_ekyc_app.data.model.PayoutMethod
+import com.example.social_void_ekyc_app.data.model.SessionStore
+import com.example.social_void_ekyc_app.data.repository.AuthRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface LoginResult {
+    data class Success(val firstLogin: Boolean) : LoginResult
+    data class Failure(val message: String) : LoginResult
+}
+
+data class UiState(
+    val loading: Boolean = false,
+    val toast: String? = null,
+    val pinError: Boolean = false,
+)
+
+class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewModel() {
+    private val _ui = MutableStateFlow(UiState())
+    val ui = _ui.asStateFlow()
+
+    // ---------- eKYC ----------
+    data class EkycUiState(
+        val readerConnected: Boolean = false,
+        val cardInserted: Boolean = false,
+        val reading: Boolean = false,
+        val card: IdCard? = null,
+        val readError: String? = null,        // <— สำคัญ: ฟิลด์นี้ต้องมี
+        val saving: Boolean = false,
+        val saveOk: Boolean? = null,
+        val saveMessage: String? = null,
+        val sessionCompleted: Boolean = false,
+    )
+    private val _ekyc = MutableStateFlow(EkycUiState())
+    val ekyc = _ekyc.asStateFlow()
+
+    fun showToast(msg: String) { _ui.value = _ui.value.copy(toast = msg) }
+    fun showPinError() { _ui.value = _ui.value.copy(pinError = true) }
+    private fun clearPinError() { _ui.value = _ui.value.copy(pinError = false) }
+
+    // ---------- auth ----------
+    fun login(username: String, password: String, cb: (LoginResult) -> Unit) {
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(loading = true, toast = null)
+            val res = repo.login(username, password)
+            if (res.success) {
+                SessionStore.jwt = res.jwt
+                SessionStore.hasPinForUser = res.firstLogin != true
+                cb(LoginResult.Success(firstLogin = res.firstLogin == true))
+            } else cb(LoginResult.Failure(res.error ?: "Unknown error"))
+            _ui.value = _ui.value.copy(loading = false)
+        }
+    }
+
+    fun createPin(pin: String, cb: (Boolean) -> Unit) {
+        val jwt = SessionStore.jwt ?: return cb(false)
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(loading = true)
+            val ok = repo.updatePin(jwt, pin)
+            if (ok) { SessionStore.setPin(pin); clearPinError() }
+            _ui.value = _ui.value.copy(loading = false)
+            cb(ok)
+        }
+    }
+
+    fun verifyPin(pin: String, cb: (Boolean) -> Unit) {
+        val jwt = SessionStore.jwt ?: return cb(false)
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(loading = true, pinError = false)
+            val ok = repo.verifyPin(jwt, pin)
+            _ui.value = _ui.value.copy(loading = false)
+            cb(ok)
+        }
+    }
+
+    // ---------- eKYC actions ----------
+    fun resetEkycSession() { _ekyc.value = EkycUiState() }
+    fun connectReader() { _ekyc.value = _ekyc.value.copy(readerConnected = true) }
+    fun disconnectReader() { _ekyc.value = _ekyc.value.copy(readerConnected = false, cardInserted = false) }
+    fun insertCard() { _ekyc.value = _ekyc.value.copy(cardInserted = true, sessionCompleted = false) }
+    fun removeCard() { _ekyc.value = _ekyc.value.copy(cardInserted = false, card = null) }
+    fun clearReadError() { _ekyc.value = _ekyc.value.copy(readError = null) }
+
+    fun readCard(cb: (Boolean) -> Unit) {
+        if (_ekyc.value.sessionCompleted) return
+        viewModelScope.launch {
+            _ekyc.value = _ekyc.value.copy(reading = true, readError = null)
+            try {
+                val card = repo.readCard()
+//                _ekyc.value = _ekyc.value.copy(reading = false, card = card)
+                cb(true)
+            } catch (e: Exception) {
+                _ekyc.value = _ekyc.value.copy(reading = false, readError = e.message ?: "อ่านบัตรไม่สำเร็จ")
+                cb(false)
+            }
+        }
+    }
+
+    fun savePayout(method: PayoutMethod) {
+        val jwt = SessionStore.jwt ?: return
+        viewModelScope.launch {
+            _ekyc.value = _ekyc.value.copy(saving = true, saveOk = null, saveMessage = null)
+            val res = repo.savePayout(jwt, method)
+            _ekyc.value = _ekyc.value.copy(
+                saving = false,
+                saveOk = res.success,
+                saveMessage = res.message,
+                sessionCompleted = res.success
+            )
+        }
+    }
+
+
+}
