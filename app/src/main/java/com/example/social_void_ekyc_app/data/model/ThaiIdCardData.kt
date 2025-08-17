@@ -2,12 +2,7 @@ package com.example.social_void_ekyc_app.data.model
 
 import android.os.Build
 import androidx.annotation.RequiresApi
-import kotlinx.serialization.Serializable
 
-/**
- * Data class สำหรับเก็บข้อมูลจากบัตรประชาชนไทย
- */
-@Serializable
 data class ThaiIdCardData(
     val cid: String,                    // เลขบัตรประชาชน 13 หลัก
     val thName: String,                 // ชื่อ-สกุลภาษาไทย
@@ -16,9 +11,10 @@ data class ThaiIdCardData(
     val issuer: String,                 // หน่วยงานที่ออกบัตร
     val issueDate: String,              // วันออกบัตร (YYYYMMDD)
     val expireDate: String,             // วันหมดอายุ (YYYYMMDD)
-    val photoJpeg: ByteArray? = null    // รูปถ่าย (JPEG format)
+    val photoJpeg: ByteArray? = null,   // รูปถ่าย (JPEG format)
+    val address: String? = null         // ที่อยู่ (ถ้าต้องการ)
 ) {
-    // Override equals เพราะมี ByteArray
+    // สำหรับ debug และ comparison
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (javaClass != other?.javaClass) return false
@@ -36,11 +32,11 @@ data class ThaiIdCardData(
             if (other.photoJpeg == null) return false
             if (!photoJpeg.contentEquals(other.photoJpeg)) return false
         } else if (other.photoJpeg != null) return false
+        if (address != other.address) return false
 
         return true
     }
 
-    // Override hashCode เพราะมี ByteArray
     override fun hashCode(): Int {
         var result = cid.hashCode()
         result = 31 * result + thName.hashCode()
@@ -50,97 +46,53 @@ data class ThaiIdCardData(
         result = 31 * result + issueDate.hashCode()
         result = 31 * result + expireDate.hashCode()
         result = 31 * result + (photoJpeg?.contentHashCode() ?: 0)
+        result = 31 * result + (address?.hashCode() ?: 0)
         return result
     }
 
-    /**
-     * แปลงวันเกิดจาก YYYYMMDD เป็น DD/MM/YYYY
-     */
-    fun getFormattedBirthDate(): String {
-        return if (birth.length == 8) {
-            "${birth.substring(6, 8)}/${birth.substring(4, 6)}/${birth.substring(0, 4)}"
-        } else {
-            birth
-        }
+    // Helper functions
+    fun getBirthDateFormatted(): String {
+        return formatThaiDate(birth)
     }
 
-    /**
-     * แปลงวันออกบัตรจาก YYYYMMDD เป็น DD/MM/YYYY
-     */
-    fun getFormattedIssueDate(): String {
-        return if (issueDate.length == 8) {
-            "${issueDate.substring(6, 8)}/${issueDate.substring(4, 6)}/${issueDate.substring(0, 4)}"
-        } else {
-            issueDate
-        }
+    fun getIssueDateFormatted(): String {
+        return formatThaiDate(issueDate)
     }
 
-    /**
-     * แปลงวันหมดอายุจาก YYYYMMDD เป็น DD/MM/YYYY
-     */
-    fun getFormattedExpireDate(): String {
-        return if (expireDate.length == 8) {
-            "${expireDate.substring(6, 8)}/${expireDate.substring(4, 6)}/${expireDate.substring(0, 4)}"
-        } else {
-            expireDate
-        }
+    fun getExpireDateFormatted(): String {
+        return formatThaiDate(expireDate)
     }
 
-    /**
-     * เช็คว่าบัตรหมดอายุแล้วหรือไม่
-     */
     @RequiresApi(Build.VERSION_CODES.O)
     fun isExpired(): Boolean {
-        return try {
-            val today = java.time.LocalDate.now()
-            val expiry = java.time.LocalDate.parse(
-                expireDate,
-                java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd")
-            )
-            today.isAfter(expiry)
+        val today = java.time.LocalDate.now()
+        val expiry = try {
+            java.time.LocalDate.parse(expireDate, java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"))
         } catch (e: Exception) {
-            false
+            return false
         }
+        return today.isAfter(expiry)
     }
 
-    /**
-     * แปลงเป็น format ที่ AppViewModel ใช้ (CardData)
-     */
-    fun toCardData(): CardData {
-        return CardData(
-            fullName = thName,
-            dob = getFormattedBirthDate(),
-            idNumber = cid,
-            address = "", // บัตรประชาชนไม่มีที่อยู่ใน basic data
-            nationality = "ไทย"
-        )
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun getAge(): Int {
+        val today = java.time.LocalDate.now()
+        val birthDate = try {
+            java.time.LocalDate.parse(birth, java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"))
+        } catch (e: Exception) {
+            return 0
+        }
+        return java.time.Period.between(birthDate, today).years
     }
 
-    companion object {
-        /**
-         * สร้าง mock data สำหรับทดสอบ
-         */
-        fun createMockData(): ThaiIdCardData {
-            return ThaiIdCardData(
-                cid = "1234567890123",
-                thName = "นางสาว ทดสอบ ระบบ",
-                enName = "Miss Test System",
-                birth = "19900101",
-                issuer = "สำนักบริการทะเบียน",
-                issueDate = "20200101",
-                expireDate = "20300101"
-            )
+    private fun formatThaiDate(dateString: String): String {
+        return if (dateString.length == 8) {
+            val year = dateString.substring(0, 4)
+            val month = dateString.substring(4, 6)
+            val day = dateString.substring(6, 8)
+            "$day/$month/$year"
+        } else {
+            dateString
         }
     }
 }
-
-/**
- * Data class สำหรับใช้ใน AppViewModel (ถ้ามี)
- */
-data class CardData(
-    val fullName: String,
-    val dob: String,
-    val idNumber: String,
-    val address: String,
-    val nationality: String
-)

@@ -1,6 +1,6 @@
 package com.example.social_void_ekyc_app.screen.EkycScreen
 
-
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -44,7 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -54,12 +57,35 @@ import com.example.social_void_ekyc_app.AppViewModel.EkycUiState
 import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.ThaiBanks
 import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
 
+// Helper function สำหรับแปลงวันที่
+private fun formatThaiDate(dateString: String): String {
+    return if (dateString.length == 8) {
+        val year = dateString.substring(0, 4)
+        val month = dateString.substring(4, 6)
+        val day = dateString.substring(6, 8)
+        "$day/$month/$year"
+    } else {
+        dateString
+    }
+}
+
+// Helper function สำหรับแปลง ByteArray เป็น ImageBitmap
+private fun ByteArray.toImageBitmap(): ImageBitmap? {
+    return try {
+        val bitmap = BitmapFactory.decodeByteArray(this, 0, this.size)
+        bitmap?.asImageBitmap()
+    } catch (e: Exception) {
+        null
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EkycResultScreen(
-    cardData: com.example.social_void_ekyc_app.data.model.ThaiIdCardData? = null,
+    cardData: ThaiIdCardData? = null,
     state: EkycUiState,
     onConfirm: (PayoutMethod) -> Unit,
     onClose: () -> Unit,
@@ -119,7 +145,7 @@ fun EkycResultScreen(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Text(
-                        text = "Confirm Your Information",
+                        text = "ยืนยันข้อมูลบัตรประชาชน",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.Black
@@ -142,195 +168,314 @@ fun EkycResultScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .padding(24.dp)
                             ) {
-                                // Profile Image
-                                Box(
-                                    modifier = Modifier
-                                        .size(80.dp)
-                                        .background(
-                                            Color(0xFFE8D5B7),
-                                            RoundedCornerShape(8.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
+                                // Header with photo
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(40.dp),
-                                        tint = Color(0xFF8B7355)
-                                    )
+                                    // Profile Image
+                                    Box(
+                                        modifier = Modifier
+                                            .size(100.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFFE8D5B7)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (c.photoJpeg != null) {
+                                            val imageBitmap = c.photoJpeg.toImageBitmap()
+                                            if (imageBitmap != null) {
+                                                Image(
+                                                    bitmap = imageBitmap,
+                                                    contentDescription = "รูปถ่ายบัตรประชาชน",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.Person,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(50.dp),
+                                                    tint = Color(0xFF8B7355)
+                                                )
+                                            }
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Default.Person,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(50.dp),
+                                                tint = Color(0xFF8B7355)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.width(20.dp))
+
+                                    // Quick info
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = c.thName,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black
+                                        )
+
+                                        Spacer(modifier = Modifier.height(4.dp))
+
+                                        Text(
+                                            text = c.enName,
+                                            fontSize = 14.sp,
+                                            color = Color(0xFF666666)
+                                        )
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Text(
+                                            text = "เลขบัตร: ${c.cid}",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color(0xFF333333)
+                                        )
+                                    }
                                 }
 
-                                Spacer(modifier = Modifier.height(20.dp))
+                                Spacer(modifier = Modifier.height(24.dp))
+
+                                // Detailed Information
                                 Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    InfoFieldInCard("ชื่อ-สกุล (ไทย)", c.thName)
+                                    InfoFieldInCard("ชื่อ-สกุล (อังกฤษ)", c.enName)
+                                    InfoFieldInCard("เลขบัตรประชาชน", c.cid)
+                                    InfoFieldInCard("วันเกิด", formatThaiDate(c.birth))
+                                    InfoFieldInCard("หน่วยงานที่ออกบัตร", c.issuer)
+                                    InfoFieldInCard("วันออกบัตร", formatThaiDate(c.issueDate))
+                                    InfoFieldInCard("วันหมดอายุ", formatThaiDate(c.expireDate))
+                                }
+
+                                // แสดงสถานะความถูกต้องของบัตร
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(20.dp)
+                                        .background(
+                                            Color(0xFFE8F5E8),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    InfoFieldInCard("Full Name", c.thName)
-
-                                    Spacer(modifier = Modifier.height(20.dp))
-
-                                    InfoFieldInCard("Date of Birth", c.birth)
-
-                                    Spacer(modifier = Modifier.height(20.dp))
-
-                                    InfoFieldInCard("ID Number", c.cid)
-
-                                    Spacer(modifier = Modifier.height(20.dp))
-
-//                                    InfoFieldInCard("Address", c.address)
-
-                                    Spacer(modifier = Modifier.height(20.dp))
-
-//                                    InfoFieldInCard("Nationality", c.address)
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color(0xFF4CAF50),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "อ่านข้อมูลบัตรประชาชนสำเร็จ",
+                                        fontSize = 14.sp,
+                                        color = Color(0xFF2E7D32),
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
-// Payment Method Selection Card
+                // Payment Method Selection Card
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp)
+                                .padding(24.dp)
                         ) {
                             Text(
                                 text = "เลือกวิธีรับเงิน",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.Black
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(20.dp))
 
                             // PromptPay Option
-                            Row(
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { method = "pp" },
-                                verticalAlignment = Alignment.CenterVertically
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (method == "pp") Color(0xFFF3F8FF) else Color(0xFFFAFAFA)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = if (method == "pp") 2.dp else 1.dp,
+                                    color = if (method == "pp") Color(0xFF2196F3) else Color(0xFFE0E0E0)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
-                                RadioButton(
-                                    selected = method == "pp",
-                                    onClick = { method = "pp" },
-                                    colors = RadioButtonDefaults.colors(
-                                        selectedColor = Color(0xFF2196F3)
-                                    )
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "พร้อมเพย์",
-                                    fontSize = 16.sp,
-                                    color = Color.Black
-                                )
-                            }
+                                Column(
+                                    modifier = Modifier.padding(16.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        RadioButton(
+                                            selected = method == "pp",
+                                            onClick = { method = "pp" },
+                                            colors = RadioButtonDefaults.colors(
+                                                selectedColor = Color(0xFF2196F3)
+                                            )
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = "พร้อมเพย์ (PromptPay)",
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.Black
+                                            )
+                                            Text(
+                                                text = "โอนเงินผ่านเบอร์โทรศัพท์",
+                                                fontSize = 12.sp,
+                                                color = Color(0xFF666666)
+                                            )
+                                        }
+                                    }
 
-                            // PromptPay Phone Input
-                            if (method == "pp") {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                OutlinedTextField(
-                                    value = phone,
-                                    onValueChange = { phone = it.filter(Char::isDigit).take(10) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("เบอร์โทรพร้อมเพย์") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
+                                    // PromptPay Phone Input
+                                    if (method == "pp") {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        OutlinedTextField(
+                                            value = phone,
+                                            onValueChange = { phone = it.filter(Char::isDigit).take(10) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("เบอร์โทรพร้อมเพย์") },
+                                            placeholder = { Text("0812345678") },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                    }
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
 
                             // Bank Option
-                            Row(
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { method = "bank" },
-                                verticalAlignment = Alignment.CenterVertically
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (method == "bank") Color(0xFFF3F8FF) else Color(0xFFFAFAFA)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = if (method == "bank") 2.dp else 1.dp,
+                                    color = if (method == "bank") Color(0xFF2196F3) else Color(0xFFE0E0E0)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
-                                RadioButton(
-                                    selected = method == "bank",
-                                    onClick = { method = "bank" },
-                                    colors = RadioButtonDefaults.colors(
-                                        selectedColor = Color(0xFF2196F3)
-                                    )
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "ธนาคาร",
-                                    fontSize = 16.sp,
-                                    color = Color.Black
-                                )
-                            }
-
-                            // Bank Selection and Account Input
-                            if (method == "bank") {
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // Bank Dropdown
-                                ExposedDropdownMenuBox(
-                                    expanded = bankExpanded,
-                                    onExpandedChange = { bankExpanded = it }
+                                Column(
+                                    modifier = Modifier.padding(16.dp)
                                 ) {
-                                    OutlinedTextField(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .menuAnchor(),
-                                        value = ThaiBanks.list.find { it.first == bankCode }?.second
-                                            ?: "",
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text("เลือกธนาคาร") },
-                                        trailingIcon = {
-                                            ExposedDropdownMenuDefaults.TrailingIcon(
-                                                expanded = bankExpanded
-                                            )
-                                        },
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                    ExposedDropdownMenu(
-                                        expanded = bankExpanded,
-                                        onDismissRequest = { bankExpanded = false }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        ThaiBanks.list.forEach { (code, name) ->
-                                            DropdownMenuItem(
-                                                text = { Text(name) },
-                                                onClick = {
-                                                    bankCode = code
-                                                    bankExpanded = false
-                                                }
+                                        RadioButton(
+                                            selected = method == "bank",
+                                            onClick = { method = "bank" },
+                                            colors = RadioButtonDefaults.colors(
+                                                selectedColor = Color(0xFF2196F3)
+                                            )
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = "บัญชีธนาคาร",
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.Black
+                                            )
+                                            Text(
+                                                text = "โอนเงินเข้าบัญชีธนาคาร",
+                                                fontSize = 12.sp,
+                                                color = Color(0xFF666666)
                                             )
                                         }
                                     }
+
+                                    // Bank Selection and Account Input
+                                    if (method == "bank") {
+                                        Spacer(modifier = Modifier.height(12.dp))
+
+                                        // Bank Dropdown
+                                        ExposedDropdownMenuBox(
+                                            expanded = bankExpanded,
+                                            onExpandedChange = { bankExpanded = it }
+                                        ) {
+                                            OutlinedTextField(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .menuAnchor(),
+                                                value = ThaiBanks.list.find { it.first == bankCode }?.second
+                                                    ?: "",
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text("เลือกธนาคาร") },
+                                                placeholder = { Text("กรุณาเลือกธนาคาร") },
+                                                trailingIcon = {
+                                                    ExposedDropdownMenuDefaults.TrailingIcon(
+                                                        expanded = bankExpanded
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = bankExpanded,
+                                                onDismissRequest = { bankExpanded = false }
+                                            ) {
+                                                ThaiBanks.list.forEach { (code, name) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(name) },
+                                                        onClick = {
+                                                            bankCode = code
+                                                            bankExpanded = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(12.dp))
+
+                                        // Account Number Input
+                                        OutlinedTextField(
+                                            value = account,
+                                            onValueChange = { account = it.filter(Char::isDigit).take(12) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("หมายเลขบัญชี") },
+                                            placeholder = { Text("1234567890") },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                    }
                                 }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // Account Number Input
-                                OutlinedTextField(
-                                    value = account,
-                                    onValueChange = { account = it.filter(Char::isDigit).take(12) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("หมายเลขบัญชี") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
                             }
                         }
                     }
@@ -338,12 +483,10 @@ fun EkycResultScreen(
 
                 // Bottom spacing for button
                 item {
-                    Spacer(modifier = Modifier.height(80.dp))
+                    Spacer(modifier = Modifier.height(100.dp))
                 }
             }
         }
-
-
     }
 
     // Fixed Bottom Button
@@ -357,7 +500,7 @@ fun EkycResultScreen(
             shadowElevation = 8.dp
         ) {
             Column(
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(20.dp)
             ) {
                 // Confirm & Send Button
                 Button(
@@ -372,7 +515,7 @@ fun EkycResultScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
+                        .height(56.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (canConfirm && !state.saving) {
                             Color(0xFF2196F3)
@@ -385,14 +528,13 @@ fun EkycResultScreen(
                             Color(0xFF9E9E9E)
                         }
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     enabled = !state.saving && canConfirm
                 ) {
                     Text(
-                        text = if (state.saving) "Saving..." else "Confirm & Send",
+                        text = if (state.saving) "กำลังบันทึก..." else "ยืนยันและส่งข้อมูล",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -400,14 +542,14 @@ fun EkycResultScreen(
                 when (state.saveOk) {
                     true -> {
                         LaunchedEffect(state.saveOk) {
-                            kotlinx.coroutines.delay(500) // delay เล็กน้อย
+                            kotlinx.coroutines.delay(500)
                             onNavigateToResult(true)
                         }
                     }
 
                     false -> {
                         LaunchedEffect(state.saveOk) {
-                            kotlinx.coroutines.delay(500) // delay เล็กน้อย
+                            kotlinx.coroutines.delay(500)
                             onNavigateToResult(false)
                         }
                     }
@@ -417,21 +559,6 @@ fun EkycResultScreen(
             }
         }
     }
-
-
-    // Debug button (hidden in production)
-//            Box(
-//                modifier = Modifier.fillMaxSize(),
-//                contentAlignment = Alignment.TopEnd
-//            ) {
-//                FloatingActionButton(
-//                    onClick = onSimRemoveCard,
-//                    modifier = Modifier.padding(16.dp),
-//                    containerColor = MaterialTheme.colorScheme.secondary
-//                ) {
-//                    Text("Debug", fontSize = 10.sp)
-//                }
-//            }
 }
 
 @Composable
@@ -445,7 +572,7 @@ private fun InfoFieldInCard(
         Text(
             text = label,
             fontSize = 12.sp,
-            color = Color(0xFF999999),
+            color = Color(0xFF666666),
             fontWeight = FontWeight.Normal
         )
 

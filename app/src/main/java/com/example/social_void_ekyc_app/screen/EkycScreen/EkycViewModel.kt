@@ -283,6 +283,71 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
         val expireDtResp = r.transmitApduSmart(ThaiCardCmd.EXPIRE_DATE)
         val expireDt = ascii(expireDtResp.data)
 
+        // อ่านรูปภาพ (แบ่งเป็นหลายส่วน)
+        val photoJpeg: ByteArray? = try {
+            Log.d("EkycViewModel", "เริ่มอ่านรูปภาพ...")
+            val photoChunks = mutableListOf<ByteArray>()
+            var totalSize = 0
+
+            for (i in ThaiCardCmd.PHOTO_PARTS.indices) {
+                try {
+                    val photoResp = r.transmitApduSmart(ThaiCardCmd.PHOTO_PARTS[i])
+
+                    if (photoResp.sw1 == 0x90 && photoResp.sw2 == 0x00) {
+                        if (photoResp.data.isNotEmpty()) {
+                            photoChunks.add(photoResp.data)
+                            totalSize += photoResp.data.size
+                            Log.d("EkycViewModel", "อ่านส่วนที่ ${i + 1}/${ThaiCardCmd.PHOTO_PARTS.size} สำเร็จ (${photoResp.data.size} bytes)")
+                        } else {
+                            Log.d("EkycViewModel", "ส่วนที่ ${i + 1} ไม่มีข้อมูล - หยุดอ่าน")
+                            break
+                        }
+                    } else {
+//                        Log.w("EkycViewModel", "อ่านส่วนที่ ${i + 1} ล้มเหลว: ${photoResp.sw1:02X}/${photoResp.sw2:02X}")
+                        Log.w("EkycViewModel", "อ่านส่วนที่ ${i + 1} ล้มเหลว:")
+                        break
+                    }
+
+                    // delay เล็กน้อยระหว่างการอ่านแต่ละส่วน
+                    delay(50)
+
+                } catch (e: Exception) {
+                    Log.w("EkycViewModel", "Error อ่านส่วนที่ ${i + 1}: ${e.message}")
+                    break
+                }
+            }
+
+            // รวมข้อมูลทุกส่วนเข้าด้วยกัน
+            if (photoChunks.isNotEmpty()) {
+                val completePhoto = ByteArray(totalSize)
+                var offset = 0
+
+                for (chunk in photoChunks) {
+                    System.arraycopy(chunk, 0, completePhoto, offset, chunk.size)
+                    offset += chunk.size
+                }
+
+                Log.d("EkycViewModel", "อ่านรูปภาพสำเร็จ: ${completePhoto.size} bytes รวม")
+
+                // ตรวจสอบว่าเป็น JPEG ที่ถูกต้องหรือไม่
+                if (completePhoto.size >= 2 &&
+                    completePhoto[0] == 0xFF.toByte() &&
+                    completePhoto[1] == 0xD8.toByte()) {
+                    completePhoto
+                } else {
+                    Log.w("EkycViewModel", "ข้อมูลรูปภาพไม่ใช่ JPEG ที่ถูกต้อง")
+                    null
+                }
+            } else {
+                Log.w("EkycViewModel", "ไม่พบข้อมูลรูปภาพ")
+                null
+            }
+
+        } catch (e: Exception) {
+            Log.w("EkycViewModel", "ไม่สามารถอ่านรูปภาพได้: ${e.message}")
+            null
+        }
+
         return ThaiIdCardData(
             cid = cid,
             thName = nameTh,
@@ -290,11 +355,12 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
             birth = birth,
             issuer = issuer,
             issueDate = issueDt,
-            expireDate = expireDt
+            expireDate = expireDt,
+            photoJpeg = photoJpeg
         )
     }
 
-    // Functions สำหรับจำลอง (สำหรับทดสอบ)
+            // Functions สำหรับจำลอง (สำหรับทดสอบ)
     fun simulateConnectReader() {
         _state.value = EkycReaderState.ReaderConnected
         postToast("จำลองเสียบเครื่องอ่าน")
@@ -318,14 +384,18 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
                 try {
                     delay(2000) // จำลองการอ่าน
 
+                    // สร้าง mock photo data (ไฟล์ JPEG เล็กๆ)
+                    val mockPhotoJpeg: ByteArray? = null // หรือใส่ real JPEG bytes ถ้ามี
+
                     val mockData = ThaiIdCardData(
                         cid = "1234567890123",
                         thName = "นางสาว ทดสอบ ระบบ",
                         enName = "Miss Test System",
                         birth = "19900101",
-                        issuer = "สำนักบริการทะเบียน",
+                        issuer = "สำนักบริการทะเบียน กรุงเทพมหานคร",
                         issueDate = "20200101",
-                        expireDate = "20300101"
+                        expireDate = "20300101",
+                        photoJpeg = mockPhotoJpeg
                     )
 
                     Log.d("EkycViewModel", "Setting success state with data: ${mockData.thName}")
