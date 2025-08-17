@@ -1,5 +1,6 @@
 package com.example.social_void_ekyc_app
 
+import android.R.attr.defaultValue
 import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,11 +36,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.example.social_void_ekyc_app.viewmodel.EkycUiEvent
 import kotlinx.coroutines.delay
 
@@ -121,9 +125,32 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
         }
 
         // eKYC: Waiting/Reading
-        composable(Route.EKycWait.path) {
+        composable( route = "${Route.EKycWait.path}?fromVerify={fromVerify}",
+            arguments = listOf(
+                navArgument("fromVerify") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )) { navBackStackEntry ->
+            val fromVerify = navBackStackEntry.arguments?.getBoolean("fromVerify") ?: false
             val ekycState by ekycViewModel.state.collectAsState()
             val context = LocalContext.current
+
+
+            LaunchedEffect(Unit) {
+                ekycViewModel.resetCardUsageConditional(fromVerify)
+            }
+
+            // รีเซ็ต card usage เมื่อกลับมาจากหน้าอื่น (เช่น หน้า verify)
+            LaunchedEffect(Unit) {
+                if (fromVerify) {
+                    Log.d("AppNav", "กลับจาก VerificationResult - set card as used")
+                    ekycViewModel.setCardAsUsed()
+                } else {
+                    Log.d("AppNav", "เข้าหน้าปกติ - reset card usage")
+                    ekycViewModel.resetCardUsage()
+                }
+            }
 
             // Handle UI events (Toasts)
             LaunchedEffect(Unit) {
@@ -142,13 +169,22 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
 
                 if (ekycState is EkycReaderState.Success) {
                     Log.d("AppNav", "Card read success, navigating to result")
-                    nav.navigate(Route.EKycResult.path)
+                    try {
+                        nav.navigate(Route.EKycResult.path)
+                    } catch (e: Exception) {
+                        Log.e("AppNav", "Navigation error", e)
+//                        Toast.makeText(context, "เกิดข้อผิดพลาดในการนำทาง", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
 
             EkycWaitScreen(
                 ekycViewModel = ekycViewModel,
-                onBack = { nav.popBackStack() },
+                onBack = {
+                    // รีเซ็ต card usage เมื่อออกจากหน้า
+                    ekycViewModel.resetCardUsage()
+                    nav.popBackStack()
+                },
                 onCardReadSuccess = { cardData: ThaiIdCardData ->
                     // Navigation จะถูกจัดการใน LaunchedEffect ข้างบน
                     Log.d("AppNav", "onCardReadSuccess called with: ${cardData.thName}")
@@ -156,11 +192,16 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
             )
         }
 
+
         // eKYC: Result
         composable(Route.EKycResult.path) {
             val ekyc = appVm.ekyc.collectAsState().value
             val ekycState by ekycViewModel.state.collectAsState()
             val context = LocalContext.current
+
+            LaunchedEffect(Unit) {
+                appVm.resetEkycState()
+            }
 
             LaunchedEffect(ekycState) {
                 Log.d("AppNav", "EkycResult - Current state: ${ekycState::class.simpleName}")
@@ -171,23 +212,11 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                 is EkycReaderState.Success -> {
                     val cardData = currentState.cardData
 
-                    // Toast ข้อมูลที่อ่านได้
-                    LaunchedEffect(cardData) {
-                        val message = """
-                            อ่านบัตรสำเร็จ!
-                            ชื่อ: ${cardData.thName}
-                            เลขบัตร: ${cardData.cid}
-                            วันเกิด: ${cardData.birth}
-                        """.trimIndent()
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                    }
-
                     EkycResultScreen(
-                        cardData = cardData, // ส่งข้อมูลบัตรไปยัง EkycResultScreen
+                        cardData = cardData,
                         state = ekyc,
-                        onConfirm = { method -> appVm.savePayout(method) },
+                        onConfirm = { method -> appVm.savePayout(method) }, // เรียกใช้ AppViewModel
                         onClose = {
-                            // รีเซ็ต state ของ EkycViewModel เมื่อปิดหน้า
                             ekycViewModel.clearError()
                             nav.navigate(Route.Home.path) {
                                 popUpTo(0)
@@ -289,24 +318,31 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
             }
         }
 
-        // result
+        // VerificationResult
         composable("${Route.VerificationResult.path}/{isSuccess}") { backStackEntry ->
             val isSuccess = backStackEntry.arguments?.getString("isSuccess")?.toBoolean() ?: false
             VerificationResultScreen(
                 isSuccess = isSuccess,
                 onRetryVerification = {
-                    nav.navigate(Route.EKycWait.path) {
+                    // Retry Verification - กลับไปหน้า EkycWait พร้อม set card as used
+                    appVm.resetEkycState()
+                    nav.navigate("${Route.EKycWait.path}?fromVerify=true") {
                         popUpTo(Route.Home.path)
                     }
                 },
                 onBackToHome = {
+                    // กลับหน้าแรก - รีเซ็ตทุกอย่าง
+                    appVm.resetEkycState()
+                    ekycViewModel.resetCardUsage()
                     nav.navigate(Route.Home.path) {
                         popUpTo(0)
                         launchSingleTop = true
                     }
                 },
                 onStartNewSession = {
-                    nav.navigate(Route.EKycWait.path) {
+                    // Start New Session - กลับไปหน้า EkycWait พร้อม set card as used
+                    appVm.resetEkycState()
+                    nav.navigate("${Route.EKycWait.path}?fromVerify=true") {
                         popUpTo(Route.Home.path)
                     }
                 }

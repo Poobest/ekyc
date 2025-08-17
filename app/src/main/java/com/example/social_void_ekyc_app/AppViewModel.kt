@@ -7,7 +7,10 @@ import com.example.social_void_ekyc_app.data.model.IdCard
 import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.SessionStore
 import com.example.social_void_ekyc_app.data.repository.AuthRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -25,6 +28,8 @@ data class UiState(
 class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewModel() {
     private val _ui = MutableStateFlow(UiState())
     val ui = _ui.asStateFlow()
+
+    private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
     // ---------- eKYC ----------
     data class EkycUiState(
@@ -44,6 +49,11 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
     fun showToast(msg: String) { _ui.value = _ui.value.copy(toast = msg) }
     fun showPinError() { _ui.value = _ui.value.copy(pinError = true) }
     private fun clearPinError() { _ui.value = _ui.value.copy(pinError = false) }
+
+    fun resetEkycState() {
+        _ekyc.value = EkycUiState() // รีเซ็ตเป็นค่าเริ่มต้น
+    }
+
 
     // ---------- auth ----------
     fun login(username: String, password: String, cb: (LoginResult) -> Unit) {
@@ -104,18 +114,42 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
     }
 
     fun savePayout(method: PayoutMethod) {
-        val jwt = SessionStore.jwt ?: return
         viewModelScope.launch {
-            _ekyc.value = _ekyc.value.copy(saving = true, saveOk = null, saveMessage = null)
-            val res = repo.savePayout(jwt, method)
-            _ekyc.value = _ekyc.value.copy(
-                saving = false,
-                saveOk = res.success,
-                saveMessage = res.message,
-                sessionCompleted = res.success
-            )
+            try {
+                // เริ่มการบันทึก
+                _ekyc.value = _ekyc.value.copy(saving = true, saveOk = null)
+
+                // จำลองการส่งข้อมูลไป API
+                delay(2000) // จำลองการรอ network response 2 วินาที
+
+                // จำลองการตอบกลับจาก API
+                val success = kotlin.random.Random.nextBoolean() // สุ่มผลลัพธ์ 50/50
+
+                if (success) {
+                    // บันทึกสำเร็จ
+                    _ekyc.value = _ekyc.value.copy(
+                        saving = false,
+                        saveOk = true,
+                    )
+                    _toasts.tryEmit("บันทึกข้อมูลสำเร็จ!")
+                } else {
+                    // บันทึกล้มเหลว
+                    _ekyc.value = _ekyc.value.copy(
+                        saving = false,
+                        saveOk = false
+                    )
+                    _toasts.tryEmit("เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง")
+                }
+
+            } catch (e: Exception) {
+                // จัดการ error
+                _ekyc.value = _ekyc.value.copy(
+                    saving = false,
+                    saveOk = false
+                )
+                _toasts.tryEmit("เกิดข้อผิดพลาดในการเชื่อมต่อ")
+            }
         }
     }
-
 
 }

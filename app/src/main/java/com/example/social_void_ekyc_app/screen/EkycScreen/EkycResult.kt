@@ -179,7 +179,8 @@ fun EkycResultScreen(
                                 // Header with photo
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     // Profile Image
                                     Box(
@@ -216,34 +217,9 @@ fun EkycResultScreen(
                                         }
                                     }
 
-                                    Spacer(modifier = Modifier.width(20.dp))
 
                                     // Quick info
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = c.thName,
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.Black
-                                        )
 
-                                        Spacer(modifier = Modifier.height(4.dp))
-
-                                        Text(
-                                            text = c.enName,
-                                            fontSize = 14.sp,
-                                            color = Color(0xFF666666)
-                                        )
-
-                                        Spacer(modifier = Modifier.height(8.dp))
-
-                                        Text(
-                                            text = "เลขบัตร: ${c.cid}",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color(0xFF333333)
-                                        )
-                                    }
                                 }
 
                                 Spacer(modifier = Modifier.height(24.dp))
@@ -367,7 +343,7 @@ fun EkycResultScreen(
                                             onValueChange = { phone = it.filter(Char::isDigit).take(10) },
                                             modifier = Modifier.fillMaxWidth(),
                                             label = { Text("เบอร์โทรพร้อมเพย์") },
-                                            placeholder = { Text("0812345678") },
+                                            placeholder = { Text("หมายเลขโทรศัพท์ 10 หลัก") },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             shape = RoundedCornerShape(8.dp)
                                         )
@@ -470,7 +446,7 @@ fun EkycResultScreen(
                                             onValueChange = { account = it.filter(Char::isDigit).take(12) },
                                             modifier = Modifier.fillMaxWidth(),
                                             label = { Text("หมายเลขบัญชี") },
-                                            placeholder = { Text("1234567890") },
+                                            placeholder = { Text("0-12 หลัก") },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             shape = RoundedCornerShape(8.dp)
                                         )

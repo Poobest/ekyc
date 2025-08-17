@@ -3,6 +3,7 @@ package com.example.social_void_ekyc_app.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -372,6 +373,74 @@ fun EkycWaitScreen(
                                 textAlign = TextAlign.Center,
                                 lineHeight = 20.sp
                             )
+                        }
+                        // 6.เสียบบัตรค้าง
+                        is EkycReaderState.CardInsertedButUsed -> {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                // Warning Icon
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(80.dp),
+                                    tint = Color(0xFFFF9800)
+                                )
+
+                                Spacer(Modifier.height(24.dp))
+
+                                Text(
+                                    text = "กรุณาถอดบัตรออก",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFF9800),
+                                    textAlign = TextAlign.Center
+                                )
+
+                                Spacer(Modifier.height(12.dp))
+
+                                Text(
+                                    text = "บัตรนี้ถูกใช้งานแล้ว\nกรุณาถอดบัตรออกแล้วเสียบใหม่",
+                                    fontSize = 14.sp,
+                                    color = Color(0xFF666666),
+                                    textAlign = TextAlign.Center,
+                                    lineHeight = 20.sp
+                                )
+
+                                Spacer(Modifier.height(32.dp))
+
+                                // Buttons
+                                Button(
+                                    onClick = { viewModel.forceRemoveCard() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .padding(horizontal = 32.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFF9800)
+                                    ),
+                                    shape = RoundedCornerShape(24.dp)
+                                ) {
+                                    Text(
+                                        "ตรวจสอบอีกครั้ง",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.White
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                TextButton(
+                                    onClick = { viewModel.simulateRemoveCard() }
+                                ) {
+                                    Text(
+                                        "จำลองถอดบัตร",
+                                        fontSize = 14.sp,
+                                        color = Color(0xFFFF9800)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

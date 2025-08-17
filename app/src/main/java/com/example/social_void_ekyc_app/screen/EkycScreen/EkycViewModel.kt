@@ -22,6 +22,7 @@ import java.nio.charset.Charset
 sealed class EkycReaderState {
     data object WaitingReader : EkycReaderState()           // รอเสียบเครื่องอ่าน
     data object ReaderConnected : EkycReaderState()         // เสียบเครื่องอ่านแล้ว รอเสียบบัตร
+    data object CardInsertedButUsed : EkycReaderState()     // ← บัตรยังเสียบอยู่
     data class Reading(val message: String = "กำลังอ่านบัตร…") : EkycReaderState()
     data class Error(val message: String) : EkycReaderState()
     data class Success(val cardData: ThaiIdCardData) : EkycReaderState()
@@ -66,6 +67,9 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
     private fun postToast(msg: String) {
         _events.tryEmit(EkycUiEvent.Toast(msg))
     }
+
+    private var cardUsed = false
+    private var lastReadCardId: String? = null
 
     // BroadcastReceiver สำหรับ USB events
     val usbReceiver = object : BroadcastReceiver() {
@@ -161,19 +165,48 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun startPollingCard() {
+        if (statusJob?.isActive == true) {
+            Log.d("EkycViewModel", "Polling already active - skipping")
+            return
+        }
+
         stopPolling()
+        Log.d("EkycViewModel", "Starting polling card - cardUsed: $cardUsed")
+
         statusJob = viewModelScope.launch(Dispatchers.IO) {
             while (isActive && reader != null) {
                 try {
+                    // เช็คก่อนว่า state ยังควรทำ polling หรือไม่
+                    val currentState = _state.value
+                    if (currentState is EkycReaderState.Success) {
+                        Log.d("EkycViewModel", "Already in Success state - stopping polling")
+                        break
+                    }
+
                     val r = reader!!
                     val slot = runCatching { r.getSlotStatus() }.getOrElse { 0x02 } and 0x03
 
+                    Log.d("EkycViewModel", "Polling - slot: $slot, cardUsed: $cardUsed, state: ${currentState::class.simpleName}")
                     when (slot) {
                         2 -> { // no card
                             runCatching { r.iccPowerOff() }
+
+                            val wasCardUsed = cardUsed
+
+                            // รีเซ็ต flag เมื่อถอดบัตร
+                            cardUsed = false
+                            lastReadCardId = null
                             withContext(Dispatchers.Main) {
-                                if (_state.value !is EkycReaderState.ReaderConnected) {
-                                    _state.value = EkycReaderState.ReaderConnected
+                                if (wasCardUsed) {
+                                    // เพิ่งอ่านบัตรเสร็จ แล้วถอดบัตรออก - ไปหน้า result ต่อ
+                                    Log.d("EkycViewModel", "Card removed after successful read - staying in current state")
+                                    // ไม่เปลี่ยน state ให้ยังอยู่ที่ Success
+                                } else {
+                                    // ไม่เคยอ่านบัตร หรือ reset แล้ว - กลับเป็น ReaderConnected
+                                    if (_state.value !is EkycReaderState.ReaderConnected) {
+                                        _state.value = EkycReaderState.ReaderConnected
+                                        Log.d("EkycViewModel", "No card - set state to ReaderConnected")
+                                    }
                                 }
                             }
                         }
@@ -181,13 +214,25 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
                         1 -> { // present but inactive
                             runCatching { r.iccPowerOn() }
                             withContext(Dispatchers.Main) {
-                                if (_state.value !is EkycReaderState.ReaderConnected) {
+                                // ตรวจสอบว่าบัตรใช้งานแล้วหรือยัง
+                                if (cardUsed) {
+                                    _state.value = EkycReaderState.CardInsertedButUsed
+                                } else if (_state.value !is EkycReaderState.ReaderConnected) {
                                     _state.value = EkycReaderState.ReaderConnected
                                 }
                             }
                         }
 
-                        0 -> { // present & active - เริ่มอ่านทันที
+                        0 -> { // present & active
+                            withContext(Dispatchers.Main) {
+                                // ตรวจสอบว่าบัตรใช้งานแล้วหรือยัง
+                                if (cardUsed) {
+                                    _state.value = EkycReaderState.CardInsertedButUsed
+                                    return@withContext
+                                }
+                            }
+
+                            // ถ้ายังไม่เคยใช้ ให้อ่านบัตร
                             withContext(Dispatchers.Main) {
                                 _state.value = EkycReaderState.Reading()
                             }
@@ -199,6 +244,10 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
 
                             withContext(Dispatchers.Main) {
                                 if (cardData != null) {
+                                    // ทำเครื่องหมายว่าบัตรใช้งานแล้ว
+                                    cardUsed = true
+                                    lastReadCardId = cardData.cid
+
                                     _state.value = EkycReaderState.Success(cardData)
                                     postToast("อ่านบัตรสำเร็จ: ${cardData.thName}")
                                     stopPolling() // หยุด polling เมื่ออ่านสำเร็จ
@@ -221,7 +270,7 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
                         e.message?.contains("failed", true) == true -> "เครื่องอ่านรายงานผิดพลาด"
                         else -> e.message ?: "ไม่ทราบสาเหตุ"
                     }
-                    postToast("ข้อผิดพลาด: $msg")
+//                    postToast("ข้อผิดพลาด: $msg")
                     runCatching { reader?.iccPowerOff() }
                     delay(1000)
                     withContext(Dispatchers.Main) {
@@ -236,6 +285,7 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
     private fun stopPolling() {
         statusJob?.cancel()
         statusJob = null
+        Log.d("EkycViewModel", "Polling stopped")
     }
 
     private suspend fun readThaiIdCard(r: CcidSmartCardReader): ThaiIdCardData {
@@ -266,10 +316,10 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
         val cid = ascii(cidResp.data).filter { it.isDigit() }
 
         val nameThResp = r.transmitApduSmart(ThaiCardCmd.NAME_TH)
-        val nameTh = tis(nameThResp.data)
+        val nameTh = tis(nameThResp.data).replace('#', ' ')
 
         val nameEnResp = r.transmitApduSmart(ThaiCardCmd.NAME_EN)
-        val nameEn = ascii(nameEnResp.data)
+        val nameEn = ascii(nameEnResp.data).replace('#', ' ')
 
         val birthResp = r.transmitApduSmart(ThaiCardCmd.BIRTH)
         val birth = ascii(birthResp.data)
@@ -374,61 +424,257 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
         postToast("จำลองถอดเครื่องอ่าน")
     }
 
-    fun simulateInsertCard() {
-        Log.d("EkycViewModel", "simulateInsertCard called, current state: ${_state.value}")
-        if (_state.value is EkycReaderState.ReaderConnected) {
-            _state.value = EkycReaderState.Reading("กำลังอ่านบัตรจำลอง...")
-            postToast("เริ่มอ่านบัตรจำลอง...")
 
-            viewModelScope.launch {
-                try {
-                    delay(2000) // จำลองการอ่าน
 
-                    // สร้าง mock photo data (ไฟล์ JPEG เล็กๆ)
-                    val mockPhotoJpeg: ByteArray? = null // หรือใส่ real JPEG bytes ถ้ามี
+    // เพิ่ม function สำหรับรีเซ็ต card usage
+    fun resetCardUsage() {
+        cardUsed = false
+        lastReadCardId = null
+        Log.d("EkycViewModel", "Card usage reset")
+    }
 
-                    val mockData = ThaiIdCardData(
-                        cid = "1234567890123",
-                        thName = "นางสาว ทดสอบ ระบบ",
-                        enName = "Miss Test System",
-                        birth = "19900101",
-                        issuer = "สำนักบริการทะเบียน กรุงเทพมหานคร",
-                        issueDate = "20200101",
-                        expireDate = "20300101",
-                        photoJpeg = mockPhotoJpeg
-                    )
+    // เพิ่ม function สำหรับบังคับให้ถอดบัตร
+    fun forceRemoveCard() {
+        Log.d("EkycViewModel", "forceRemoveCard called - checking card status")
 
-                    Log.d("EkycViewModel", "Setting success state with data: ${mockData.thName}")
-                    _state.value = EkycReaderState.Success(mockData)
-                    postToast("จำลองอ่านบัตรสำเร็จ: ${mockData.thName}")
+        // ตรวจสอบ slot status ก่อนเพื่อดูว่ามีบัตรหรือไม่
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val r = reader
+                if (r != null) {
+                    val slot = runCatching { r.getSlotStatus() }.getOrElse { 0x02 } and 0x03
+                    Log.d("EkycViewModel", "forceRemoveCard - slot status: $slot")
 
-                } catch (e: Exception) {
-                    Log.e("EkycViewModel", "Error in simulateInsertCard", e)
-                    _state.value = EkycReaderState.Error("จำลองอ่านบัตรล้มเหลว: ${e.message}")
-                    postToast("จำลองอ่านบัตรล้มเหลว")
+                    withContext(Dispatchers.Main) {
+                        when (slot) {
+                            2 -> {
+                                // ไม่มีบัตร - รีเซ็ตและกลับ flow ปกติ
+                                Log.d("EkycViewModel", "No card detected - resetting to normal flow")
+                                cardUsed = false
+                                lastReadCardId = null
+                                _state.value = EkycReaderState.ReaderConnected
+                                startPollingCard()
+                                postToast("ไม่พบบัตร พร้อมใช้งาน")
+                            }
+                            1, 0 -> {
+                                // ยังมีบัตรเสียบอยู่ - ยังต้องถอดก่อน
+                                Log.d("EkycViewModel", "Card still present (slot: $slot) - need to remove first")
+                                _state.value = EkycReaderState.CardInsertedButUsed
+                                postToast("ยังพบบัตรในเครื่องอ่าน กรุณาถอดออกก่อน")
+                            }
+                            else -> {
+                                // กรณีอื่นๆ - กลับ flow ปกติ
+                                Log.d("EkycViewModel", "Unknown slot status: $slot - resetting to normal flow")
+                                cardUsed = false
+                                lastReadCardId = null
+                                _state.value = EkycReaderState.ReaderConnected
+                                startPollingCard()
+                                postToast("ตรวจสอบแล้ว พร้อมใช้งาน")
+                            }
+                        }
+                    }
+                } else {
+                    // ไม่มีเครื่องอ่าน
+                    Log.w("EkycViewModel", "No card reader available")
+                    withContext(Dispatchers.Main) {
+                        cardUsed = false
+                        lastReadCardId = null
+                        _state.value = EkycReaderState.WaitingReader
+                        postToast("ไม่พบเครื่องอ่านบัตร")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("EkycViewModel", "Error checking card status in forceRemoveCard", e)
+                withContext(Dispatchers.Main) {
+                    // เกิด error ให้กลับ flow ปกติ
+                    cardUsed = false
+                    lastReadCardId = null
+                    _state.value = EkycReaderState.ReaderConnected
+                    startPollingCard()
+                    postToast("เกิดข้อผิดพลาด ลองใหม่อีกครั้ง")
                 }
             }
-        } else {
-            Log.w("EkycViewModel", "simulateInsertCard called but state is not ReaderConnected: ${_state.value}")
-            postToast("กรุณาเสียบเครื่องอ่านก่อน")
         }
     }
 
+    // แก้ไข simulateRemoveCard
     fun simulateRemoveCard() {
         Log.d("EkycViewModel", "simulateRemoveCard called, current state: ${_state.value}")
-        if (_state.value is EkycReaderState.Success || _state.value is EkycReaderState.Reading) {
+        if (_state.value is EkycReaderState.Success ||
+            _state.value is EkycReaderState.Reading ||
+            _state.value is EkycReaderState.CardInsertedButUsed) {
+
+            // รีเซ็ต card usage
+            resetCardUsage()
             _state.value = EkycReaderState.ReaderConnected
+            startPollingCard()
             postToast("จำลองถอดบัตรแล้ว")
         } else {
             postToast("ไม่มีบัตรให้ถอด")
         }
     }
 
+    // อัปเดต simulateInsertCard
+    fun simulateInsertCard() {
+        Log.d("EkycViewModel", "simulateInsertCard called, current state: ${_state.value}")
+        when (val currentState = _state.value) {
+            is EkycReaderState.ReaderConnected -> {
+                _state.value = EkycReaderState.Reading("กำลังอ่านบัตรจำลอง...")
+                postToast("เริ่มอ่านบัตรจำลอง...")
+
+                viewModelScope.launch {
+                    try {
+                        delay(2000) // จำลองการอ่าน
+
+                        val mockPhotoJpeg: ByteArray? = createMockJpegPhoto()
+
+                        val mockData = ThaiIdCardData(
+                            cid = "1234567890123",
+                            thName = "นางสาว ทดสอบ ระบบ",
+                            enName = "Miss Test System",
+                            birth = "19900101",
+                            issuer = "สำนักบริการทะเบียน กรุงเทพมหานคร",
+                            issueDate = "20200101",
+                            expireDate = "20300101",
+                            photoJpeg = mockPhotoJpeg
+                        )
+
+                        // ทำเครื่องหมายว่าบัตรใช้งานแล้ว
+                        cardUsed = true
+                        lastReadCardId = mockData.cid
+
+                        Log.d("EkycViewModel", "Setting success state with data: ${mockData.thName}")
+                        _state.value = EkycReaderState.Success(mockData)
+                        postToast("จำลองอ่านบัตรสำเร็จ: ${mockData.thName}")
+
+                    } catch (e: Exception) {
+                        Log.e("EkycViewModel", "Error in simulateInsertCard", e)
+                        _state.value = EkycReaderState.Error("จำลองอ่านบัตรล้มเหลว: ${e.message}")
+                        postToast("จำลองอ่านบัตรล้มเหลว")
+                    }
+                }
+            }
+            is EkycReaderState.CardInsertedButUsed -> {
+                postToast("กรุณาถอดบัตรออกก่อน แล้วเสียบใหม่")
+            }
+            else -> {
+                Log.w("EkycViewModel", "simulateInsertCard called but state is: ${currentState::class.simpleName}")
+                postToast("กรุณาเสียบเครื่องอ่านก่อน")
+            }
+        }
+    }
+
+
+    fun setCardAsUsed() {
+        Log.d("EkycViewModel", "setCardAsUsed called - checking if card is present")
+
+        // หยุด polling ก่อนเพื่อไม่ให้อ่านบัตรต่อ
+        stopPolling()
+
+        // ตรวจสอบว่ามีบัตรเสียบอยู่หรือไม่
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val r = reader
+                if (r != null) {
+                    val slot = runCatching { r.getSlotStatus() }.getOrElse { 0x02 } and 0x03
+                    Log.d("EkycViewModel", "setCardAsUsed - slot status: $slot")
+
+                    withContext(Dispatchers.Main) {
+                        when (slot) {
+                            2 -> {
+                                // ไม่มีบัตร - กลับ flow ปกติเลย
+                                Log.d("EkycViewModel", "No card present - back to normal flow")
+                                cardUsed = false
+                                lastReadCardId = null
+                                _state.value = EkycReaderState.ReaderConnected
+                                startPollingCard()
+                                postToast("ไม่พบบัตร พร้อมใช้งาน")
+                            }
+                            1, 0 -> {
+                                // มีบัตรเสียบอยู่ - ต้องถอดก่อน
+                                Log.d("EkycViewModel", "Card present (slot: $slot) - need to remove first")
+                                cardUsed = true
+                                _state.value = EkycReaderState.CardInsertedButUsed
+                                postToast("บัตรถูกใช้งานแล้ว กรุณาถอดบัตรออกแล้วเสียบใหม่")
+                            }
+                            else -> {
+                                // กรณีอื่นๆ - กลับ flow ปกติ
+                                Log.d("EkycViewModel", "Unknown slot status: $slot - back to normal flow")
+                                cardUsed = false
+                                lastReadCardId = null
+                                _state.value = EkycReaderState.ReaderConnected
+                                startPollingCard()
+                                postToast("พร้อมใช้งาน")
+                            }
+                        }
+                    }
+                } else {
+                    // ไม่มีเครื่องอ่าน
+                    Log.w("EkycViewModel", "No card reader available")
+                    withContext(Dispatchers.Main) {
+                        cardUsed = false
+                        lastReadCardId = null
+                        _state.value = EkycReaderState.WaitingReader
+                        postToast("ไม่พบเครื่องอ่านบัตร")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("EkycViewModel", "Error checking card status in setCardAsUsed", e)
+                withContext(Dispatchers.Main) {
+                    // เกิด error ให้กลับ flow ปกติ
+                    cardUsed = false
+                    lastReadCardId = null
+                    _state.value = EkycReaderState.ReaderConnected
+                    startPollingCard()
+                    postToast("เกิดข้อผิดพลาด พร้อมใช้งาน")
+                }
+            }
+        }
+    }
+
+    fun resetCardUsageConditional(fromVerifyResult: Boolean = false) {
+        if (fromVerifyResult) {
+            // กลับจาก verify - ไม่รีเซ็ต cardUsed แต่ set state ที่ถูกต้อง
+            setCardAsUsed()
+        } else {
+            // กรณีอื่นๆ - รีเซ็ตปกติ
+            resetCardUsage()
+        }
+    }
+
+
+    // แก้ไข clearError
     fun clearError() {
         if (_state.value is EkycReaderState.Error) {
+            // รีเซ็ต card usage เมื่อ clear error
+            resetCardUsage()
             _state.value = EkycReaderState.WaitingReader
             findExistingDeviceAndRequest()
         }
+    }
+
+    private fun createMockJpegPhoto(): ByteArray {
+        // สร้าง JPEG header พื้นฐาน (1x1 pixel red image)
+        return byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), // JPEG SOI
+            0xFF.toByte(), 0xE0.toByte(), // APP0
+            0x00, 0x10, // Length
+            0x4A, 0x46, 0x49, 0x46, 0x00, // "JFIF"
+            0x01, 0x01, // Version
+            0x01, 0x00, 0x01, 0x00, 0x01, // Units and density
+            0x00, 0x00, // Thumbnail
+            0xFF.toByte(), 0xDB.toByte(), // Quantization table
+            0x00, 0x43, // Length
+            0x00, // Quantization table data (simplified)
+            *(ByteArray(66) { 0x10.toByte() }), // Dummy quantization values
+            0xFF.toByte(), 0xC0.toByte(), // Start of frame
+            0x00, 0x11, // Length
+            0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
+            0xFF.toByte(), 0xDA.toByte(), // Start of scan
+            0x00, 0x0C, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3F, 0x00,
+            0xD2.toByte(), 0xCF.toByte(), 0x20.toByte(), // Image data
+            0xFF.toByte(), 0xD9.toByte() // JPEG EOI
+        )
     }
 
     override fun onCleared() {
