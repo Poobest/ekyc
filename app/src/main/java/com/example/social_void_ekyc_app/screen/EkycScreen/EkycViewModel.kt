@@ -175,7 +175,8 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
         if (r.connect(device)) {
             r.ioTimeoutMs = 15_000
             reader = r
-            _state.value = EkycReaderState.ReaderConnected
+//            _state.value = EkycReaderState.ReaderConnected
+            setState(EkycReaderState.ReaderConnected)
             startPollingCard()
             postToast("เครื่องอ่านบัตรเชื่อมต่อแล้ว")
         } else {

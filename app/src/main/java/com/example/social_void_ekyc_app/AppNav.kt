@@ -181,25 +181,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                     defaultValue = false
                 }
             )) { navBackStackEntry ->
-            val fromVerify = navBackStackEntry.arguments?.getBoolean("fromVerify") ?: false
             val ekycState by ekycViewModel.state.collectAsState()
-            val context = LocalContext.current
-
-
-            LaunchedEffect(Unit) {
-                ekycViewModel.resetCardUsageConditional(fromVerify)
-            }
-
-            // Handle UI events (Toasts)
-            LaunchedEffect(Unit) {
-                ekycViewModel.events.collect { event ->
-                    when (event) {
-                        is EkycUiEvent.Toast -> {
-                            Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            }
 
             // Navigate to result when card reading is successful
             LaunchedEffect(ekycState) {
@@ -217,17 +199,14 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
             }
 
             EkycWaitScreen(
+                appVm = appVm,
                 title = "eKYC Verification",
                 ekycViewModel = ekycViewModel,
                 onBack = {
-                    // รีเซ็ต card usage เมื่อออกจากหน้า
                     ekycViewModel.resetCardUsage()
                     nav.popBackStack()
                 },
-                onCardReadSuccess = { cardData: ThaiIdCardData ->
-                    // Navigation จะถูกจัดการใน LaunchedEffect ข้างบน
-                    Log.d("AppNav", "onCardReadSuccess called with: ${cardData.thName}")
-                }
+                onCardReadSuccess = { cardData ->  }
             )
         }
 
@@ -366,6 +345,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
 
         composable(Route.CheckWait.path) {
             EkycWaitScreen(
+                appVm = appVm,
                 title = "Check Status",
                 onBack = { nav.popBackStack() },
                 onCardReadSuccess = { cardData ->
