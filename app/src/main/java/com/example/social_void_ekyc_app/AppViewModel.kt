@@ -74,10 +74,15 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
         val jwt = SessionStore.jwt ?: return cb(false)
         viewModelScope.launch {
             _ui.value = _ui.value.copy(loading = true)
-            val ok = repo.updatePin(jwt, pin)
-            if (ok) { SessionStore.setPin(pin); clearPinError() }
-            _ui.value = _ui.value.copy(loading = false)
-            cb(ok)
+            val res = repo.updatePin(jwt, pin)   // <-- เปลี่ยนเป็น OpResult
+            if (res.success) {
+                SessionStore.setPin(pin)
+                _ui.value = _ui.value.copy(loading = false)
+                cb(true)
+            } else {
+                _ui.value = _ui.value.copy(loading = false, toast = res.message ?: "ตั้ง PIN ไม่สำเร็จ")
+                cb(false)
+            }
         }
     }
 
@@ -85,9 +90,12 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
         val jwt = SessionStore.jwt ?: return cb(false)
         viewModelScope.launch {
             _ui.value = _ui.value.copy(loading = true, pinError = false)
-            val ok = repo.verifyPin(jwt, pin)
+            val res = repo.verifyPin(jwt, pin)   // <-- OpResult
             _ui.value = _ui.value.copy(loading = false)
-            cb(ok)
+            if (!res.success) {
+                _ui.value = _ui.value.copy(pinError = true, toast = res.message ?: "PIN ไม่ถูกต้อง")
+            }
+            cb(res.success)
         }
     }
 
