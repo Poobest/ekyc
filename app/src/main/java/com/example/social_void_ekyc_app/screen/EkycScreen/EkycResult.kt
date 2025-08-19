@@ -43,16 +43,26 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import AppViewModel.EkycUiState
-import com.example.social_void_ekyc_app.data.model.PayoutMethod
+import android.Manifest
+import android.app.Activity
 import com.example.social_void_ekyc_app.data.model.ThaiBanks
 import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 import android.graphics.BitmapFactory
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
-import com.example.social_void_ekyc_app.remote.dto.SocialDto
 import com.example.social_void_ekyc_app.util.PersonRequestFactory
+import com.example.social_void_ekyc_app.utills.LocationUtils
 import com.example.social_void_ekyc_app.utills.Prefs
+import kotlinx.coroutines.launch
+
 
 // Helper function สำหรับแปลงวันที่
 private fun formatThaiDate(dateString: String): String {
@@ -87,7 +97,12 @@ fun EkycResultScreen(
     onNavigateToResult: (Boolean) -> Unit
 ) {
     val ctx = LocalContext.current
+    val activity = ctx as? Activity
+    val scope = rememberCoroutineScope()
     val loginPhone = Prefs.getPhone(ctx) ?: ""
+    var pendingSubmit by remember { mutableStateOf(false) }
+    var showPrePrompt by remember { mutableStateOf(false) }
+    var showGoSettings by remember { mutableStateOf(false) }
 
     var method by remember { mutableStateOf<String?>(null) } // "pp" or "bank"
     var phone by remember { mutableStateOf("") }
@@ -95,16 +110,96 @@ fun EkycResultScreen(
     var bankCode by remember { mutableStateOf("") }
     var account by remember { mutableStateOf("") }
 
+
+
+    suspend fun submitWithOptionalLocation() {
+        if (cardData == null) return
+        val loc = LocationUtils.currentLatLng(ctx)
+        val lat = loc?.latitude
+        val lon = loc?.longitude
+
+
+
+        val req = when (method) {
+            "pp" -> PersonRequestFactory.makePromptPayReq(
+                card = cardData, loginPhone = loginPhone, promptPayPhone = phone,
+                latitude = lat, longitude = lon
+            )
+            "bank" -> PersonRequestFactory.makeBankReq(
+                card = cardData,
+                loginPhone = loginPhone,
+                bankCode = bankCode,
+                accountNo = account,
+                latitude = lat,
+                longitude = lon
+            )
+            else -> null
+        }
+        req?.let { onConfirm(it) }
+    }
+
+    suspend fun submitWithoutLocation() {
+        if (cardData == null) return
+        val req = when (method) {
+            "pp" -> PersonRequestFactory.makePromptPayReq(
+                card = cardData, loginPhone = loginPhone, promptPayPhone = phone,
+                latitude = null, longitude = null
+            )
+            "bank" -> PersonRequestFactory.makeBankReq(
+                card = cardData,
+                loginPhone = loginPhone,
+                bankCode = bankCode,
+                accountNo = account,
+            )
+            else -> null
+        }
+        req?.let { onConfirm(it) }
+    }
+
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = (results[Manifest.permission.ACCESS_FINE_LOCATION] == true) ||
+                (results[Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+
+        if (granted) {
+            scope.launch { submitWithOptionalLocation() }
+        } else {
+            val shouldShowRationale: Boolean = activity?.let { act ->
+                listOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ).any { perm ->
+                    ActivityCompat.shouldShowRequestPermissionRationale(act, perm)
+                }
+            } ?: false
+
+            if (!shouldShowRationale) {
+                showGoSettings = true
+            } else {
+                scope.launch { submitWithoutLocation() }
+            }
+        }
+    }
+
     val canConfirm = when (method) {
         "pp" -> phone.isNotBlank() && phone.length >= 10
         "bank" -> bankCode.isNotBlank() && account.isNotBlank() && account.length >= 9
         else -> false
     }
 
-    if (state.saveOk == true) {
-        LaunchedEffect(state.saveOk) {
-            kotlinx.coroutines.delay(3000)
-            onClose()
+//    if (state.saveOk == true) {
+//        LaunchedEffect(state.saveOk) {
+//            kotlinx.coroutines.delay(3000)
+//            onClose()
+//        }
+//    }
+
+    LaunchedEffect(state.saveOk) {
+        state.saveOk?.let { ok ->
+            kotlinx.coroutines.delay(500)
+            onNavigateToResult(ok)
         }
     }
 
@@ -472,40 +567,30 @@ fun EkycResultScreen(
             color = Color.White,
             shadowElevation = 8.dp
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp)
-            ) {
-                // Confirm & Send Button
+            Column(Modifier.padding(20.dp)) {
+
+                val btnEnabled = canConfirm && !state.saving
+
                 Button(
                     onClick = {
-                        if (cardData == null) return@Button
-
-                        if (cardData == null) return@Button
-
-                        val req = when (method) {
-                            "pp"   -> PersonRequestFactory.makePromptPayReq(cardData, loginPhone, phone)
-                            "bank" -> PersonRequestFactory.makeBankReq(cardData, loginPhone, bankCode, account)
-                            else   -> null
+                        if (!btnEnabled) return@Button
+                        if (LocationUtils.hasPermission(ctx)) {
+                            // มีสิทธิ์แล้ว → ดึง location (อาจได้ null) แล้วส่ง
+                            scope.launch { submitWithOptionalLocation() }
+                        } else {
+                            // ยังไม่มีสิทธิ์ → เปิด pre-prompt
+                            showPrePrompt = true
                         }
-                        req?.let { onConfirm(it) }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (canConfirm && !state.saving) {
-                            Color(0xFF2196F3)
-                        } else {
-                            Color(0xFFE0E0E0)
-                        },
-                        contentColor = if (canConfirm && !state.saving) {
-                            Color.White
-                        } else {
-                            Color(0xFF9E9E9E)
-                        }
+                        containerColor = if (btnEnabled) Color(0xFF2196F3) else Color(0xFFE0E0E0),
+                        contentColor   = if (btnEnabled) Color.White         else Color(0xFF9E9E9E)
                     ),
                     shape = RoundedCornerShape(16.dp),
-                    enabled = !state.saving && canConfirm
+                    enabled = btnEnabled
                 ) {
                     Text(
                         text = if (state.saving) "กำลังบันทึก..." else "ยืนยันและส่งข้อมูล",
@@ -513,28 +598,40 @@ fun EkycResultScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-
-                // Status messages
-                when (state.saveOk) {
-                    true -> {
-                        LaunchedEffect(state.saveOk) {
-                            kotlinx.coroutines.delay(500)
-                            onNavigateToResult(true)
-                        }
-                    }
-
-                    false -> {
-                        LaunchedEffect(state.saveOk) {
-                            kotlinx.coroutines.delay(500)
-                            onNavigateToResult(false)
-                        }
-                    }
-
-                    null -> {}
-                }
             }
         }
     }
+
+    if (showPrePrompt) {
+        AlertDialog(
+            onDismissRequest = { showPrePrompt = false },
+            title = { Text("ขออนุญาตเข้าถึงตำแหน่ง") },
+            text = {
+                Text(
+                    "เราจะส่งพิกัดโดยประมาณไปกับคำขอรับเงิน เพื่อช่วยยืนยันบริบทการใช้งานและป้องกันการทุจริต " +
+                            "คุณสามารถกดไม่อนุญาตและดำเนินการต่อได้เช่นกัน"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPrePrompt = false
+                    permissionLauncher.launch(arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ))
+                }) { Text("อนุญาต") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPrePrompt = false
+                    // ผู้ใช้ไม่อยากให้สิทธิ์ -> ส่งต่อโดยไม่ใส่ location
+                    scope.launch { submitWithoutLocation() }
+                }) { Text("ยังไม่อนุญาต") }
+            }
+        )
+    }
+
+
 }
 
 @Composable
@@ -563,3 +660,4 @@ private fun InfoFieldInCard(
         )
     }
 }
+

@@ -34,7 +34,9 @@ object PersonRequestFactory {
     fun makePromptPayReq(
         card: ThaiIdCardData,
         loginPhone: String,
-        promptPayPhone: String
+        promptPayPhone: String,
+        latitude: Double? = null,
+        longitude: Double? = null
     ): PersonCreateReq {
         val (firstTh, lastTh) = splitThaiName(card.thName)
         val (firstEn, lastEn) = splitEnName(card.enName)
@@ -49,7 +51,9 @@ object PersonRequestFactory {
             type = "PROMPTPAY",
             PROMPTPAY_NUMBER = promptPayPhone,
             BANK_NAME = "",
-            BANK_ACCOUNT_NUMBER = ""
+            BANK_ACCOUNT_NUMBER = "",
+            latitude = latitude,
+            longitude = longitude
         )
     }
 
@@ -58,7 +62,9 @@ object PersonRequestFactory {
         card: ThaiIdCardData,
         loginPhone: String,
         bankCode: String,
-        accountNo: String
+        accountNo: String,
+        latitude: Double? = null,
+        longitude: Double? = null
     ): PersonCreateReq {
         val (firstTh, lastTh) = splitThaiName(card.thName)
         val (firstEn, lastEn) = splitEnName(card.enName)
@@ -73,7 +79,9 @@ object PersonRequestFactory {
             type = "BANK_ACCOUNT",
             PROMPTPAY_NUMBER = "",
             BANK_NAME = bankCode,
-            BANK_ACCOUNT_NUMBER = accountNo
+            BANK_ACCOUNT_NUMBER = accountNo,
+            latitude = latitude,
+            longitude = longitude
         )
     }
 

@@ -525,7 +525,7 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
 
                 viewModelScope.launch {
                     try {
-                        delay(2000) // จำลองการอ่าน
+//                        delay(2000) // จำลองการอ่าน
 
                         val mockPhotoJpeg: ByteArray? = createMockJpegPhoto()
 
@@ -546,7 +546,7 @@ class EkycViewModel(application: Application) : AndroidViewModel(application) {
 
                         Log.d("EkycViewModel", "Setting success state with data: ${mockData.thName}")
                         _state.value = EkycReaderState.Success(mockData)
-                        postToast("จำลองอ่านบัตรสำเร็จ: ${mockData.thName}")
+//                        postToast("จำลองอ่านบัตรสำเร็จ: ${mockData.thName}")
 
                     } catch (e: Exception) {
                         Log.e("EkycViewModel", "Error in simulateInsertCard", e)

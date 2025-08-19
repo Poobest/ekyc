@@ -71,7 +71,9 @@ data class PersonCreateReq(
     val type: String, // PROMPTPAY / BANK_ACCOUNT
     val PROMPTPAY_NUMBER: String?,
     val BANK_NAME: String?,
-    val BANK_ACCOUNT_NUMBER: String?
+    val BANK_ACCOUNT_NUMBER: String?,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 data class SocialDto(
