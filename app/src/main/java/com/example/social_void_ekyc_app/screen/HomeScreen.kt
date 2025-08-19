@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
+import com.example.social_void_ekyc_app.utills.Prefs
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,6 +37,8 @@ fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit,  onLogou
     val context = LocalContext.current
     var showExit by remember { mutableStateOf(false) }
     var showLogout by remember { mutableStateOf(false) }
+
+    val phone = remember { Prefs.getPhone(context) ?: "" }
 
     // Intercept system back from Home and show confirm modal
     BackHandler(enabled = true) { showExit = true }
@@ -115,16 +117,7 @@ fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit,  onLogou
                 Spacer(modifier = Modifier.height(32.dp))
 
                 Text(
-                    text = "Welcome, Supervisor",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = "Alex",
+                    text = "Welcome, $phone",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.Black,

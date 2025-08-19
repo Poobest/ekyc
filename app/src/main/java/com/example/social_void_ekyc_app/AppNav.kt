@@ -114,6 +114,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                                     nav.navigate(Route.EnterPin.path) { popUpTo(0) }
                                 }
                             }
+
                             is LoginResult.Failure -> appVm.showToast(res.message)
                         }
                     }
@@ -161,7 +162,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                 onClickCheckStatus = { nav.navigate(Route.CheckWait.path) },
                 onLogout = {
                     // ล้างข้อมูล session/prefs แล้วกลับหน้า Login
-                   Prefs.clear(ctx)
+                    Prefs.clear(ctx)
                     SessionStore.clear()
                     nav.navigate(Route.Login.path) {
                         popUpTo(0)           // ล้าง back stack
@@ -172,7 +173,8 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
         }
 
         // eKYC: Waiting/Reading
-        composable( route = "${Route.EKycWait.path}?fromVerify={fromVerify}",
+        composable(
+            route = "${Route.EKycWait.path}?fromVerify={fromVerify}",
             arguments = listOf(
                 navArgument("fromVerify") {
                     type = NavType.BoolType
@@ -226,6 +228,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
             }
 
             EkycWaitScreen(
+                title = "eKYC Verification",
                 ekycViewModel = ekycViewModel,
                 onBack = {
                     // รีเซ็ต card usage เมื่อออกจากหน้า
@@ -279,7 +282,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                             }
                         },
                         onNavigateToResult = { isSuccess ->
-                            nav.navigate("${Route.VerificationResult.path}/$isSuccess") {
+                            nav.navigate("${Route.VerificationResult.path}/$isSuccess?from=ekyc") {
                                 popUpTo(Route.EKycResult.path) {
                                     inclusive = true
                                 }
@@ -338,8 +341,15 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                 else -> {
                     // ถ้าไม่มีข้อมูลบัตร ให้กลับไปหน้า EkycWait
                     LaunchedEffect(Unit) {
-                        Log.w("AppNav", "No card data found, state: ${currentState::class.simpleName}")
-                        Toast.makeText(context, "ไม่พบข้อมูลบัตร กลับไปหน้าอ่านบัตร", Toast.LENGTH_SHORT).show()
+                        Log.w(
+                            "AppNav",
+                            "No card data found, state: ${currentState::class.simpleName}"
+                        )
+                        Toast.makeText(
+                            context,
+                            "ไม่พบข้อมูลบัตร กลับไปหน้าอ่านบัตร",
+                            Toast.LENGTH_SHORT
+                        ).show()
                         nav.navigate(Route.EKycWait.path) {
                             popUpTo(Route.EKycResult.path) {
                                 inclusive = true
@@ -367,11 +377,12 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
 
         composable(Route.CheckWait.path) {
             EkycWaitScreen(
+                title = "Check Status",
                 onBack = { nav.popBackStack() },
                 onCardReadSuccess = { cardData ->
                     // อ่านบัตรสำเร็จ -> verify ทันที
                     appVm.verifyPersonFromCard(cardData) { isOk ->
-                        nav.navigate("${Route.VerificationResult.path}/$isOk") {
+                        nav.navigate("${Route.VerificationResult.path}/$isOk?from=check") {
                             popUpTo(Route.Home.path)
                         }
                     }
@@ -380,34 +391,34 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
         }
 
         // VerificationResult
-        composable("${Route.VerificationResult.path}/{isSuccess}") { backStackEntry ->
-            val isSuccess = backStackEntry.arguments?.getString("isSuccess")?.toBoolean() ?: false
+        composable(
+            "${Route.VerificationResult.path}/{isSuccess}?from={from}", arguments = listOf(
+            navArgument("isSuccess") { type = NavType.BoolType },
+            navArgument("from") { type = NavType.StringType; defaultValue = "ekyc" }
+        )
+        ) { backStackEntry ->
+            val isSuccess = backStackEntry.arguments?.getBoolean("isSuccess") ?: false
+            val from = backStackEntry.arguments?.getString("from") ?: "ekyc"
+            val goRoute = if (from == "check") Route.CheckWait.path else Route.EKycWait.path
+
+
             val ekycState = appVm.ekyc.collectAsState().value
+
+
             VerificationResultScreen(
                 isSuccess = isSuccess,
                 message = ekycState.saveMessage,
                 onRetryVerification = {
-                    // Retry Verification - กลับไปหน้า EkycWait พร้อม set card as used
                     appVm.resetEkycState()
-                    nav.navigate("${Route.EKycWait.path}?fromVerify=true") {
-                        popUpTo(Route.Home.path)
-                    }
-                },
-                onBackToHome = {
-                    // กลับหน้าแรก - รีเซ็ตทุกอย่าง
-                    appVm.resetEkycState()
-                    ekycViewModel.resetCardUsage()
-                    nav.navigate(Route.Home.path) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
+                    nav.navigate(goRoute) { popUpTo(Route.Home.path) }
                 },
                 onStartNewSession = {
-                    // Start New Session - กลับไปหน้า EkycWait พร้อม set card as used
                     appVm.resetEkycState()
-                    nav.navigate("${Route.EKycWait.path}?fromVerify=true") {
-                        popUpTo(Route.Home.path)
-                    }
+                    nav.navigate(goRoute) { popUpTo(Route.Home.path) }
+                },
+                onBackToHome = {
+                    appVm.resetEkycState()
+                    nav.navigate(Route.Home.path) { popUpTo(0); launchSingleTop = true }
                 }
             )
         }

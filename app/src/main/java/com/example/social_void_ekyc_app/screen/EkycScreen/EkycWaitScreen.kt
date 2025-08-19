@@ -31,6 +31,7 @@ import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 @Composable
 fun EkycWaitScreen(
     ekycViewModel: EkycViewModel? = null,
+    title: String = "eKYC Verification",
     onBack: () -> Unit,
     onCardReadSuccess: (ThaiIdCardData) -> Unit
 ) {
@@ -120,7 +121,7 @@ fun EkycWaitScreen(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Text(
-                        text = "eKYC Verification",
+                        text = title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.Black

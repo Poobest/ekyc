@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import UiState
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
 
 
 @Composable
@@ -261,25 +262,23 @@ private fun PinKeypadScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
+        Box(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, start = 8.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(top = 24.dp, start = 16.dp, end = 16.dp, bottom = 0.dp),
+            contentAlignment = Alignment.Center
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.Filled.ArrowBack,
-                    contentDescription = "Back"
-                )
-            }
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
 
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -305,7 +304,7 @@ private fun PinKeypadScreen(
                 Spacer(Modifier.size(64.dp))
                 NumberKey("0") { onNumber(0) }
                 IconButton(onClick = { onBackspace() }, modifier = Modifier.size(64.dp)) {
-                    Icon(Icons.Filled.Create, contentDescription = "Delete")
+                    Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Delete")
                 }
             }
 
