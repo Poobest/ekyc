@@ -224,10 +224,6 @@ private fun PinKeypadScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            if (showForgot) {
-                Spacer(Modifier.height(16.dp))
-                TextButton(onClick = { onForgot?.invoke() }) { Text("Forgot PIN?") }
-            }
 
             footer?.invoke()
 
@@ -254,6 +250,10 @@ private fun PinKeypadScreen(
                 }
             }
 
+            if (showForgot) {
+                Spacer(Modifier.height(16.dp))
+                TextButton(onClick = { onForgot?.invoke() }) { Text("Forgot PIN?") }
+            }
 
         }
     }

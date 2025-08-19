@@ -1,6 +1,7 @@
 package com.example.social_void_ekyc_app
 
 import AppViewModel
+import android.os.Build
 import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import com.example.social_void_ekyc_app.viewmodel.EkycReaderState
 import com.example.social_void_ekyc_app.viewmodel.EkycViewModel
 
 import android.widget.Toast
+import androidx.annotation.RequiresExtension
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -43,12 +45,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.example.social_void_ekyc_app.data.model.SessionStore
 import com.example.social_void_ekyc_app.viewmodel.EkycUiEvent
 import kotlinx.coroutines.delay
 
 import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
+import com.example.social_void_ekyc_app.screen.SplashScreen
+import com.example.social_void_ekyc_app.utills.JwtUtils
+import com.example.social_void_ekyc_app.utills.Prefs
 
 sealed class Route(val path: String) {
+
+    data object Splash : Route("splash")
     data object Login : Route("login")
     data object CreatePin : Route("create_pin")
     data object EnterPin : Route("enter_pin")
@@ -58,30 +66,52 @@ sealed class Route(val path: String) {
     data object VerificationResult : Route("verification-result")
 }
 
+@RequiresExtension(extension = Build.VERSION_CODES.S, version = 7)
 @Composable
 fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()) {
     val ui by appVm.ui.collectAsState()
+    val ctx = LocalContext.current
 
     // สร้าง EkycViewModel ที่ scope ระดับ AppNav เพื่อให้ใช้ร่วมกันได้
     val ekycViewModel: EkycViewModel = viewModel()
 
-    NavHost(navController = nav, startDestination = Route.Login.path) {
+    NavHost(navController = nav, startDestination = Route.Splash.path) {
+
+
+        composable(Route.Splash.path) {
+            SplashScreen()
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                val storedJwt = Prefs.getJwt(ctx)
+                val storedPhone = Prefs.getPhone(ctx)
+                if (!storedJwt.isNullOrBlank() && !JwtUtils.isExpired(storedJwt)) {
+                    // เติม SessionStore เพื่อให้ flow เดิมทำงานต่อได้
+                    SessionStore.jwt = storedJwt
+                    SessionStore.phoneNumber = storedPhone
+                    nav.navigate(Route.EnterPin.path) { popUpTo(0) }
+                } else {
+                    nav.navigate(Route.Login.path) { popUpTo(0) }
+                }
+            }
+        }
+
+
+
         composable(Route.Login.path) {
             LoginScreen(
                 ui = ui,
                 onLogin = { u, p ->
                     appVm.login(u, p) { res ->
                         when (res) {
-                            is LoginResult.Success ->
+                            is LoginResult.Success -> {
+                                Prefs.saveJwt(ctx, SessionStore.jwt)
+                                Prefs.savePhone(ctx, u)
+
                                 if (res.firstLogin) {
-                                    nav.navigate(Route.CreatePin.path) {
-                                        popUpTo(0)
-                                    }
+                                    nav.navigate(Route.CreatePin.path) { popUpTo(0) }
                                 } else {
-                                    nav.navigate(Route.EnterPin.path) {
-                                        popUpTo(0)
-                                    }
+                                    nav.navigate(Route.EnterPin.path) { popUpTo(0) }
                                 }
+                            }
                             is LoginResult.Failure -> appVm.showToast(res.message)
                         }
                     }
@@ -117,9 +147,19 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
         }
 
         composable(Route.Home.path) {
+            val ctx = LocalContext.current
             HomeScreen(
                 onClickEKyc = { nav.navigate(Route.EKycWait.path) },
-                onClickCheckStatus = { /* TODO 3.2 */ }
+                onClickCheckStatus = { /* TODO 3.2 */ },
+                onLogout = {
+                    // ล้างข้อมูล session/prefs แล้วกลับหน้า Login
+                   Prefs.clear(ctx)
+                    SessionStore.clear()
+                    nav.navigate(Route.Login.path) {
+                        popUpTo(0)           // ล้าง back stack
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 

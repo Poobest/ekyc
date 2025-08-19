@@ -33,9 +33,10 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit) {
+fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit,  onLogout: () -> Unit,   ) {
     val context = LocalContext.current
     var showExit by remember { mutableStateOf(false) }
+    var showLogout by remember { mutableStateOf(false) }
 
     // Intercept system back from Home and show confirm modal
     BackHandler(enabled = true) { showExit = true }
@@ -57,6 +58,23 @@ fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit) {
         )
     }
 
+    if (showLogout) {
+        AlertDialog(
+            onDismissRequest = { showLogout = false },
+            title = { Text("ออกจากระบบ") },
+            text = { Text("คุณต้องการออกจากระบบหรือไม่") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLogout = false
+                    onLogout()                     // <-- เรียก callback
+                }) { Text("Logout") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogout = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -68,7 +86,7 @@ fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit) {
                     )
                 },
                 actions = {
-                    IconButton(onClick = { /* Handle settings */ }) {
+                    IconButton(onClick = {showLogout = true }) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "Settings"
