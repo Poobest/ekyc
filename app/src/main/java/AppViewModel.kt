@@ -58,6 +58,17 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
         _ekyc.value = EkycUiState() // รีเซ็ตเป็นค่าเริ่มต้น
     }
 
+    private val _forceRemoveNextSession = MutableStateFlow(false)
+    val forceRemoveNextSession = _forceRemoveNextSession.asStateFlow()
+
+    fun requestForceRemoveNextSession() { _forceRemoveNextSession.value = true }
+
+    fun consumeForceRemoveNextSession(): Boolean {
+        val v = _forceRemoveNextSession.value
+        _forceRemoveNextSession.value = false
+        return v
+    }
+
 
     // ---------- auth ----------
     @RequiresExtension(extension = Build.VERSION_CODES.S, version = 7)

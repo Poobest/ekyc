@@ -2,15 +2,34 @@ package com.example.social_void_ekyc_app.remote
 
 
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import com.example.social_void_ekyc_app.data.model.IdCard
 import com.example.social_void_ekyc_app.remote.dto.*
+import com.example.social_void_ekyc_app.service.ApiService
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 
 /** Mock ให้รูปแบบ response/ฟิลด์ ตรงกับ Postman */
 class MockApiService : ApiService {
+
+    override suspend fun heartbeat(req: HeartbeatReq): BasicResponse {
+        // กติกา mock ง่าย ๆ: ต้องมีเบอร์โทร
+        if (req.phonenumber.isBlank()) {
+            return BasicResponse(
+                message = "Missing phone number",
+                success = false
+            )
+        }
+
+        Log.d("MockApiService", "heartbeat: ${req.phonenumber} @ ${req.latitude}, ${req.longitude}")
+
+        return BasicResponse(
+            message = "Heartbeat received",
+            success = true
+        )
+    }
 
     private val createdPersons = ConcurrentHashMap.newKeySet<String>()
     @RequiresApi(Build.VERSION_CODES.O)

@@ -1,5 +1,6 @@
 package com.example.social_void_ekyc_app.ui.screens
 
+import AppViewModel
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -36,8 +37,15 @@ fun EkycWaitScreen(
     onCardReadSuccess: (ThaiIdCardData) -> Unit
 ) {
     val viewModel = ekycViewModel ?: viewModel<EkycViewModel>()
+    val appVm: AppViewModel = viewModel()
     val readerState by viewModel.state.collectAsState()
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        if (appVm.consumeForceRemoveNextSession()) {
+            viewModel.requireRemoveCardNow()
+        }
+    }
 
     // Register/Unregister USB receivers
     DisposableEffect(Unit) {

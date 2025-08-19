@@ -12,6 +12,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
+
 data class LatLng(val latitude: Double, val longitude: Double)
 
 object LocationUtils {
@@ -22,32 +23,26 @@ object LocationUtils {
         return fine || coarse
     }
 
-
     @Suppress("MissingPermission")
     suspend fun currentLatLng(ctx: Context): LatLng? = withContext(Dispatchers.Main) {
         if (!hasPermission(ctx)) return@withContext null
         val client = LocationServices.getFusedLocationProviderClient(ctx)
 
-        // 1) ลอง getCurrentLocation ก่อน
+        // 1) ขอพิกัดปัจจุบัน
         val cts = CancellationTokenSource()
         val live = suspendCancellableCoroutine<LatLng?> { cont ->
             client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token)
-                .addOnSuccessListener { loc ->
-                    cont.resume(loc?.let { LatLng(it.latitude, it.longitude) })
-                }
-                .addOnFailureListener { _ -> cont.resume(null) }
-
+                .addOnSuccessListener { loc -> cont.resume(loc?.let { LatLng(it.latitude, it.longitude) }) }
+                .addOnFailureListener { cont.resume(null) }
             cont.invokeOnCancellation { cts.cancel() }
         }
         if (live != null) return@withContext live
 
-        // 2) Fallback: lastLocation
+        // 2) fallback ไป last location
         suspendCancellableCoroutine<LatLng?> { cont ->
             client.lastLocation
-                .addOnSuccessListener { loc ->
-                    cont.resume(loc?.let { LatLng(it.latitude, it.longitude) })
-                }
-                .addOnFailureListener { _ -> cont.resume(null) }
+                .addOnSuccessListener { loc -> cont.resume(loc?.let { LatLng(it.latitude, it.longitude) }) }
+                .addOnFailureListener { cont.resume(null) }
         }
     }
 }

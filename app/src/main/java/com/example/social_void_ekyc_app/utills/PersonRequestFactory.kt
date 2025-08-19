@@ -4,6 +4,7 @@ import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
 import com.example.social_void_ekyc_app.remote.dto.PersonVerifyReq
 import com.example.social_void_ekyc_app.remote.dto.SocialDto
+import android.util.Base64
 
 object PersonRequestFactory {
 
@@ -30,10 +31,16 @@ object PersonRequestFactory {
         }
     }
 
+    private fun photoBase64(card: ThaiIdCardData): String? =
+        card.photoJpeg?.let { bytes ->
+            Base64.encodeToString(bytes, Base64.NO_WRAP)
+        }
+
+
     /** ปั้น req สำหรับ PROMPTPAY */
     fun makePromptPayReq(
         card: ThaiIdCardData,
-        loginPhone: String,
+        contactPhone: String,
         promptPayPhone: String,
         latitude: Double? = null,
         longitude: Double? = null
@@ -46,21 +53,22 @@ object PersonRequestFactory {
             lastname_th = lastTh,
             firstname_en = firstEn,
             lastname_en = lastEn,
-            phonenumber = loginPhone,
+            phonenumber = contactPhone,
             social = SocialDto(),
             type = "PROMPTPAY",
             PROMPTPAY_NUMBER = promptPayPhone,
             BANK_NAME = "",
             BANK_ACCOUNT_NUMBER = "",
             latitude = latitude,
-            longitude = longitude
+            longitude = longitude,
+            photoImg = photoBase64(card)
         )
     }
 
     /** ปั้น req สำหรับบัญชีธนาคาร */
     fun makeBankReq(
         card: ThaiIdCardData,
-        loginPhone: String,
+        contactPhone: String,
         bankCode: String,
         accountNo: String,
         latitude: Double? = null,
@@ -74,14 +82,15 @@ object PersonRequestFactory {
             lastname_th = lastTh,
             firstname_en = firstEn,
             lastname_en = lastEn,
-            phonenumber = loginPhone,
+            phonenumber = contactPhone,
             social = SocialDto(),
             type = "BANK_ACCOUNT",
             PROMPTPAY_NUMBER = "",
             BANK_NAME = bankCode,
             BANK_ACCOUNT_NUMBER = accountNo,
             latitude = latitude,
-            longitude = longitude
+            longitude = longitude,
+            photoImg = photoBase64(card)
         )
     }
 

@@ -190,17 +190,6 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                 ekycViewModel.resetCardUsageConditional(fromVerify)
             }
 
-            // รีเซ็ต card usage เมื่อกลับมาจากหน้าอื่น (เช่น หน้า verify)
-            LaunchedEffect(Unit) {
-                if (fromVerify) {
-                    Log.d("AppNav", "กลับจาก VerificationResult - set card as used")
-                    ekycViewModel.setCardAsUsed()
-                } else {
-                    Log.d("AppNav", "เข้าหน้าปกติ - reset card usage")
-                    ekycViewModel.resetCardUsage()
-                }
-            }
-
             // Handle UI events (Toasts)
             LaunchedEffect(Unit) {
                 ekycViewModel.events.collect { event ->
@@ -410,10 +399,12 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                 message = ekycState.saveMessage,
                 onRetryVerification = {
                     appVm.resetEkycState()
+                    appVm.requestForceRemoveNextSession()
                     nav.navigate(goRoute) { popUpTo(Route.Home.path) }
                 },
                 onStartNewSession = {
                     appVm.resetEkycState()
+                    appVm.requestForceRemoveNextSession()
                     nav.navigate(goRoute) { popUpTo(Route.Home.path) }
                 },
                 onBackToHome = {

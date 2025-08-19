@@ -1,5 +1,6 @@
 package com.example.social_void_ekyc_app.remote
 
+import com.example.social_void_ekyc_app.service.ApiService
 import com.google.gson.GsonBuilder
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient

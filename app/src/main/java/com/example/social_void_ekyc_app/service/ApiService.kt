@@ -1,8 +1,10 @@
-package com.example.social_void_ekyc_app.remote
+package com.example.social_void_ekyc_app.service
 
 import com.example.social_void_ekyc_app.data.model.IdCard
 import com.example.social_void_ekyc_app.remote.dto.BasicRes
+import com.example.social_void_ekyc_app.remote.dto.BasicResponse
 import com.example.social_void_ekyc_app.remote.dto.HealthDto
+import com.example.social_void_ekyc_app.remote.dto.HeartbeatReq
 import com.example.social_void_ekyc_app.remote.dto.MeRes
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateRes
@@ -57,6 +59,9 @@ interface ApiService {
 
     // (Optional) สำหรับเดโม่เดิมที่อ่านบัตรในแอปเอง
     @GET("ekyc/read") suspend fun readCardDemo(): IdCard
+
+    @POST("heartbeat")
+    suspend fun heartbeat(@Body req: HeartbeatReq): BasicResponse
 }
 
 

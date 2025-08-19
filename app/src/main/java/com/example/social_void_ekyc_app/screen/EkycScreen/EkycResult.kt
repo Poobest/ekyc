@@ -51,6 +51,7 @@ import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +62,7 @@ import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
 import com.example.social_void_ekyc_app.util.PersonRequestFactory
 import com.example.social_void_ekyc_app.utills.LocationUtils
 import com.example.social_void_ekyc_app.utills.Prefs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 
@@ -106,10 +108,10 @@ fun EkycResultScreen(
 
     var method by remember { mutableStateOf<String?>(null) } // "pp" or "bank"
     var phone by remember { mutableStateOf("") }
+    var contactPhone by remember { mutableStateOf("") }
     var bankExpanded by remember { mutableStateOf(false) }
     var bankCode by remember { mutableStateOf("") }
     var account by remember { mutableStateOf("") }
-
 
 
     suspend fun submitWithOptionalLocation() {
@@ -119,20 +121,21 @@ fun EkycResultScreen(
         val lon = loc?.longitude
 
 
-
         val req = when (method) {
             "pp" -> PersonRequestFactory.makePromptPayReq(
-                card = cardData, loginPhone = loginPhone, promptPayPhone = phone,
-                latitude = lat, longitude = lon
+                card = cardData, contactPhone = contactPhone, promptPayPhone = phone,
+                latitude = lat, longitude = lon,
             )
+
             "bank" -> PersonRequestFactory.makeBankReq(
                 card = cardData,
-                loginPhone = loginPhone,
+                contactPhone = contactPhone,
                 bankCode = bankCode,
                 accountNo = account,
                 latitude = lat,
                 longitude = lon
             )
+
             else -> null
         }
         req?.let { onConfirm(it) }
@@ -142,15 +145,17 @@ fun EkycResultScreen(
         if (cardData == null) return
         val req = when (method) {
             "pp" -> PersonRequestFactory.makePromptPayReq(
-                card = cardData, loginPhone = loginPhone, promptPayPhone = phone,
+                card = cardData, contactPhone = contactPhone, promptPayPhone = phone,
                 latitude = null, longitude = null
             )
+
             "bank" -> PersonRequestFactory.makeBankReq(
                 card = cardData,
-                loginPhone = loginPhone,
+                contactPhone = contactPhone,
                 bankCode = bankCode,
                 accountNo = account,
             )
+
             else -> null
         }
         req?.let { onConfirm(it) }
@@ -183,9 +188,10 @@ fun EkycResultScreen(
         }
     }
 
+    val contactOk = contactPhone.filter(Char::isDigit).length == 10
     val canConfirm = when (method) {
-        "pp" -> phone.isNotBlank() && phone.length >= 10
-        "bank" -> bankCode.isNotBlank() && account.isNotBlank() && account.length >= 9
+        "pp" -> contactOk && phone.filter(Char::isDigit).length == 10
+        "bank" -> contactOk && bankCode.isNotBlank() && account.length >= 9
         else -> false
     }
 
@@ -198,7 +204,7 @@ fun EkycResultScreen(
 
     LaunchedEffect(state.saveOk) {
         state.saveOk?.let { ok ->
-            kotlinx.coroutines.delay(500)
+            delay(500)
             onNavigateToResult(ok)
         }
     }
@@ -272,7 +278,7 @@ fun EkycResultScreen(
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                     horizontalArrangement = Arrangement.Center
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
                                     // Profile Image
                                     Box(
@@ -361,6 +367,40 @@ fun EkycResultScreen(
                         }
                     }
                 }
+                // เบอร์โทรติดต่อ
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp)
+                        ) {
+                            Text(
+                                text = "ข้อมูลติดต่อ",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = contactPhone,
+                                onValueChange = {
+                                    contactPhone = it.filter(Char::isDigit).take(10)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("เบอร์โทรติดต่อ") },
+                                placeholder = { Text("หมายเลขโทรศัพท์ 10 หลัก") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                        }
+                    }
+                }
 
                 // Payment Method Selection Card
                 item {
@@ -388,13 +428,22 @@ fun EkycResultScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { method = "pp" },
+                                    .clickable {
+                                        method = "pp"
+                                        if (contactPhone.isNotBlank()) {
+                                            phone = contactPhone.filter(Char::isDigit).take(10)
+                                        }
+                                    },
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (method == "pp") Color(0xFFF3F8FF) else Color(0xFFFAFAFA)
+                                    containerColor = if (method == "pp") Color(0xFFF3F8FF) else Color(
+                                        0xFFFAFAFA
+                                    )
                                 ),
-                                border = androidx.compose.foundation.BorderStroke(
+                                border = BorderStroke(
                                     width = if (method == "pp") 2.dp else 1.dp,
-                                    color = if (method == "pp") Color(0xFF2196F3) else Color(0xFFE0E0E0)
+                                    color = if (method == "pp") Color(0xFF2196F3) else Color(
+                                        0xFFE0E0E0
+                                    )
                                 ),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
@@ -406,7 +455,11 @@ fun EkycResultScreen(
                                     ) {
                                         RadioButton(
                                             selected = method == "pp",
-                                            onClick = { method = "pp" },
+                                            onClick = {
+                                                method = "pp"
+
+                                                phone = contactPhone.filter(Char::isDigit).take(10)
+                                            },
                                             colors = RadioButtonDefaults.colors(
                                                 selectedColor = Color(0xFF2196F3)
                                             )
@@ -432,7 +485,9 @@ fun EkycResultScreen(
                                         Spacer(modifier = Modifier.height(12.dp))
                                         OutlinedTextField(
                                             value = phone,
-                                            onValueChange = { phone = it.filter(Char::isDigit).take(10) },
+                                            onValueChange = {
+                                                phone = it.filter(Char::isDigit).take(10)
+                                            },
                                             modifier = Modifier.fillMaxWidth(),
                                             label = { Text("เบอร์โทรพร้อมเพย์") },
                                             placeholder = { Text("หมายเลขโทรศัพท์ 10 หลัก") },
@@ -451,11 +506,15 @@ fun EkycResultScreen(
                                     .fillMaxWidth()
                                     .clickable { method = "bank" },
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (method == "bank") Color(0xFFF3F8FF) else Color(0xFFFAFAFA)
+                                    containerColor = if (method == "bank") Color(0xFFF3F8FF) else Color(
+                                        0xFFFAFAFA
+                                    )
                                 ),
                                 border = androidx.compose.foundation.BorderStroke(
                                     width = if (method == "bank") 2.dp else 1.dp,
-                                    color = if (method == "bank") Color(0xFF2196F3) else Color(0xFFE0E0E0)
+                                    color = if (method == "bank") Color(0xFF2196F3) else Color(
+                                        0xFFE0E0E0
+                                    )
                                 ),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
@@ -535,7 +594,9 @@ fun EkycResultScreen(
                                         // Account Number Input
                                         OutlinedTextField(
                                             value = account,
-                                            onValueChange = { account = it.filter(Char::isDigit).take(12) },
+                                            onValueChange = {
+                                                account = it.filter(Char::isDigit).take(12)
+                                            },
                                             modifier = Modifier.fillMaxWidth(),
                                             label = { Text("หมายเลขบัญชี") },
                                             placeholder = { Text("0-12 หลัก") },
@@ -587,7 +648,7 @@ fun EkycResultScreen(
                         .height(56.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (btnEnabled) Color(0xFF2196F3) else Color(0xFFE0E0E0),
-                        contentColor   = if (btnEnabled) Color.White         else Color(0xFF9E9E9E)
+                        contentColor = if (btnEnabled) Color.White else Color(0xFF9E9E9E)
                     ),
                     shape = RoundedCornerShape(16.dp),
                     enabled = btnEnabled
@@ -615,10 +676,12 @@ fun EkycResultScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showPrePrompt = false
-                    permissionLauncher.launch(arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    ))
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
                 }) { Text("อนุญาต") }
             },
             dismissButton = {

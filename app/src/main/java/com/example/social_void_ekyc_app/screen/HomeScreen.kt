@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.social_void_ekyc_app.service.HeartbeatService
 import com.example.social_void_ekyc_app.utills.Prefs
 
 
@@ -68,6 +70,7 @@ fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit,  onLogou
             confirmButton = {
                 TextButton(onClick = {
                     showLogout = false
+                    HeartbeatService.stop(context)
                     onLogout()                     // <-- เรียก callback
                 }) { Text("Logout") }
             },
@@ -75,6 +78,10 @@ fun HomeScreen(onClickEKyc: () -> Unit, onClickCheckStatus: () -> Unit,  onLogou
                 TextButton(onClick = { showLogout = false }) { Text("Cancel") }
             }
         )
+    }
+
+    LaunchedEffect(Unit) {
+       HeartbeatService.start(context)
     }
 
     Scaffold(

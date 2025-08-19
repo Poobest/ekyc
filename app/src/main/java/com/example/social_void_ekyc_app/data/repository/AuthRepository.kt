@@ -2,14 +2,12 @@ package com.example.social_void_ekyc_app.data.repository
 
 import android.os.Build
 import androidx.annotation.RequiresExtension
-import com.example.social_void_ekyc_app.data.MockApiLocal
 import com.example.social_void_ekyc_app.data.model.IdCard
-import com.example.social_void_ekyc_app.data.model.LoginRequest
 import com.example.social_void_ekyc_app.data.model.LoginResponse
 import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.SaveResponse
 import com.example.social_void_ekyc_app.remote.ApiErrorParser
-import com.example.social_void_ekyc_app.remote.ApiService
+import com.example.social_void_ekyc_app.service.ApiService
 import com.example.social_void_ekyc_app.remote.ServiceLocator
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
 import com.example.social_void_ekyc_app.remote.dto.PersonVerifyReq

@@ -60,21 +60,21 @@ data class VerifyPinRes(
 data class VerifyData(val id: String, val status: String, val updatedAt: String)
 
 // ---------- Person ----------
-data class PersonCreateReq(
-    val id: String,
-    val firstname_th: String,
-    val lastname_th: String,
-    val firstname_en: String,
-    val lastname_en: String,
-    val phonenumber: String,
-    val social: SocialDto,
-    val type: String, // PROMPTPAY / BANK_ACCOUNT
-    val PROMPTPAY_NUMBER: String?,
-    val BANK_NAME: String?,
-    val BANK_ACCOUNT_NUMBER: String?,
-    val latitude: Double? = null,
-    val longitude: Double? = null
-)
+//data class PersonCreateReq(
+//    val id: String,
+//    val firstname_th: String,
+//    val lastname_th: String,
+//    val firstname_en: String,
+//    val lastname_en: String,
+//    val phonenumber: String,
+//    val social: SocialDto,
+//    val type: String, // PROMPTPAY / BANK_ACCOUNT
+//    val PROMPTPAY_NUMBER: String?,
+//    val BANK_NAME: String?,
+//    val BANK_ACCOUNT_NUMBER: String?,
+//    val latitude: Double? = null,
+//    val longitude: Double? = null
+//)
 
 data class SocialDto(
     val facebook: String = "",
