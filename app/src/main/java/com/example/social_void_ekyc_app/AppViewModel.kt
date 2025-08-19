@@ -7,6 +7,7 @@ import com.example.social_void_ekyc_app.data.model.IdCard
 import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.SessionStore
 import com.example.social_void_ekyc_app.data.repository.AuthRepository
+import com.example.social_void_ekyc_app.data.repository.SessionStoreCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,7 +105,8 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
             _ekyc.value = _ekyc.value.copy(reading = true, readError = null)
             try {
                 val card = repo.readCard()
-//                _ekyc.value = _ekyc.value.copy(reading = false, card = card)
+                _ekyc.value = _ekyc.value.copy(reading = false, card = card)
+                SessionStoreCard.lastCard = card    // <— บรรทัดใหม่
                 cb(true)
             } catch (e: Exception) {
                 _ekyc.value = _ekyc.value.copy(reading = false, readError = e.message ?: "อ่านบัตรไม่สำเร็จ")

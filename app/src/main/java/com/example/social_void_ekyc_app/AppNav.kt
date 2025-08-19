@@ -66,7 +66,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
     // สร้าง EkycViewModel ที่ scope ระดับ AppNav เพื่อให้ใช้ร่วมกันได้
     val ekycViewModel: EkycViewModel = viewModel()
 
-    NavHost(navController = nav, startDestination = Route.Home.path) {
+    NavHost(navController = nav, startDestination = Route.Login.path) {
         composable(Route.Login.path) {
             LoginScreen(
                 ui = ui,

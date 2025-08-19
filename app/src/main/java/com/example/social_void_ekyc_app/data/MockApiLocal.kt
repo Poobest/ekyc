@@ -7,10 +7,9 @@ import com.example.social_void_ekyc_app.data.model.LoginResponse
 import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.SaveResponse
 import com.example.social_void_ekyc_app.data.model.SessionStore
-import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 import kotlinx.coroutines.delay
 
-class MockApi {
+class MockApiLocal {
     /**
      * Mock login rules:
      * - username: supervisor, password: 1234 => success & firstLogin=false
