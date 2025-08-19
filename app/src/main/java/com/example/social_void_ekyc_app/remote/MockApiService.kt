@@ -57,7 +57,7 @@ class MockApiService : ApiService {
 
     @RequiresApi(Build.VERSION_CODES.O)
     override suspend fun setPin(token: String, body: SetPinReq): BasicRes {
-        val ok = body.pin.length == 6 && body.pin == body.confirm_pin
+        val ok = body.pin.length == 6 && body.phonenumber.isNotBlank()
         return BasicRes(
             message = if (ok) "Set pin successfully" else "Pin not match",
             success = ok,

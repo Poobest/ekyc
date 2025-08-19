@@ -14,14 +14,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.social_void_ekyc_app.UiState
-
+import UiState
 
 
 @Composable
@@ -29,25 +27,14 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color.White
-    ) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Shield Icon
             Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .background(
-                        Color(0xFFE3F2FD),
-                        CircleShape
-                    ),
+                modifier = Modifier.size(80.dp).background(Color(0xFFE3F2FD), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -60,7 +47,6 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Welcome Text
             Text(
                 text = "Welcome Back!",
                 fontSize = 28.sp,
@@ -70,16 +56,10 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            // Username Field
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
-                label = {
-                    Text(
-                        "Username",
-                        color = Color(0xFF666666)
-                    )
-                },
+                label = { Text("Username", color = Color(0xFF666666)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -93,16 +73,10 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Password Field
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = {
-                    Text(
-                        "Password",
-                        color = Color(0xFF666666)
-                    )
-                },
+                label = { Text("Password", color = Color(0xFF666666)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
@@ -115,174 +89,87 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
                 shape = RoundedCornerShape(8.dp)
             )
 
-            // Forgot Password
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(
-                    onClick = { /* TODO: forgot flow */ },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = Color(0xFF2196F3)
-                    )
-                ) {
-                    Text(
-                        "Forgot password?",
-                        fontSize = 14.sp
-                    )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { /* TODO */ }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF2196F3))) {
+                    Text("Forgot password?", fontSize = 14.sp)
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Login Button
             Button(
                 onClick = { onLogin(username, password) },
                 enabled = !ui.loading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2196F3),
-                    contentColor = Color.White
-                ),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2196F3), contentColor = Color.White),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(
-                    text = if (ui.loading) "Loading..." else "Login",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                Text(text = if (ui.loading) "Loading..." else "Login", fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
 
-            // Error Message
             if (ui.toast != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = ui.toast!!,
-                    color = Color(0xFFFF5722),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center
-                )
+                Text(text = ui.toast!!, color = Color(0xFFFF5722), fontSize = 14.sp, textAlign = TextAlign.Center)
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Sign Up Section
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "Don't have an account? ",
-                    color = Color(0xFF666666),
-                    fontSize = 14.sp
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Text(text = "Don't have an account? ", color = Color(0xFF666666), fontSize = 14.sp)
                 TextButton(
-                    onClick = { /* TODO: Sign up */ },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = Color(0xFF2196F3)
-                    ),
+                    onClick = { /* TODO */ },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF2196F3)),
                     contentPadding = PaddingValues(0.dp)
-                ) {
-                    Text(
-                        text = "Sign up",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                ) { Text(text = "Sign up", fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+            }
+        }
+    }
+}
+
+@Composable
+fun CreatePinScreen(onSubmit: (String) -> Unit, onBack: () -> Unit) {
+    // step 1: สร้าง, step 2: ยืนยัน
+    var step by remember { mutableStateOf(1) }
+    var firstPin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var resetSignal by remember { mutableStateOf(0) } // ใช้กระตุ้นให้คีย์แพดเคลียร์
+
+    fun handleComplete(pin: String) {
+        if (step == 1) {
+            firstPin = pin
+            step = 2
+            error = null
+            resetSignal++ // เคลียร์คีย์แพดเพื่อลง PIN ยืนยัน
+        } else {
+            if (pin == firstPin) {
+                // ตรงกัน → ส่งให้ชั้นบนไป call API /auth/setpin
+                onSubmit(pin)
+            } else {
+                // ไม่ตรง → แสดง error และรีเซ็ตกลับไปเริ่มใหม่
+                error = "PIN ไม่ตรงกัน กรุณากรอกใหม่ให้เหมือนกันทั้งสองครั้ง"
+                firstPin = ""
+                step = 1
+                resetSignal++
             }
         }
     }
 
-
-//    Box(
-//        Modifier
-//            .fillMaxSize()
-//            .padding(16.dp)
-//            .background(MaterialTheme.colorScheme.background)
-//    ) {
-//        Card(
-//            colors = CardDefaults.cardColors(
-//                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-//            ),
-//            modifier = Modifier.align(Alignment.Center),
-//            shape = RoundedCornerShape(20.dp),
-//            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-//        ) {
-//            Column(
-//                modifier = Modifier.widthIn(max = 360.dp).padding(24.dp),
-//                horizontalAlignment = Alignment.CenterHorizontally
-//            ) {
-//                // Icon circle
-//                Box(
-//                    modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-//                    contentAlignment = Alignment.Center
-//                ) {
-//                    Text("🛡️", fontSize = 24.sp)
-//                }
-//                Spacer(Modifier.height(16.dp))
-//                Text("Welcome Back!", style = MaterialTheme.typography.headlineSmall)
-//                Spacer(Modifier.height(16.dp))
-//
-//                OutlinedTextField(
-//                    value = username,
-//                    onValueChange = { username = it },
-//                    label = { Text("Username") },
-//                    singleLine = true,
-//                    modifier = Modifier.fillMaxWidth()
-//                )
-//                Spacer(Modifier.height(8.dp))
-//                OutlinedTextField(
-//                    value = password,
-//                    onValueChange = { password = it },
-//                    label = { Text("Password") },
-//                    singleLine = true,
-//                    visualTransformation = PasswordVisualTransformation(),
-//                    modifier = Modifier.fillMaxWidth()
-//                )
-//
-//                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-//                    TextButton(onClick = { /* TODO: forgot flow */ }) {
-//                        Text("Forgot password?")
-//                    }
-//                }
-//
-//                Button(
-//                    onClick = { onLogin(username, password) },
-//                    enabled = !ui.loading,
-//                    modifier = Modifier.fillMaxWidth().height(44.dp)
-//                ) {
-//                    Text(if (ui.loading) "Loading..." else "Login")
-//                }
-//
-//                if (ui.toast != null) {
-//                    Spacer(Modifier.height(8.dp))
-//                    Text(ui.toast!!, color = MaterialTheme.colorScheme.error)
-//                }
-//
-//                Spacer(Modifier.height(12.dp))
-//                Row(verticalAlignment = Alignment.CenterVertically) {
-//                    Text("Don't have an account? ")
-//                    TextButton(onClick = { /* TODO: Sign up */ }) {
-//                        Text("Sign up")
-//                    }
-//                }
-//            }
-//        }
-//    }
-}
-
-
-
-@Composable
-fun CreatePinScreen(onSubmit: (String) -> Unit, onBack: () -> Unit) {
     PinKeypadScreen(
         title = "Create PIN",
-        caption = "Please create your 6-digit PIN.",
+        caption = if (step == 1) "Please create your 6-digit PIN." else "Please confirm your 6-digit PIN.",
         showForgot = false,
         onBack = onBack,
-        onComplete = onSubmit
+        onComplete = ::handleComplete,
+        resetSignal = resetSignal,
+        footer = {
+            if (error != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(error!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            } else if (step == 2) {
+                Spacer(Modifier.height(8.dp))
+                Text("กรอก PIN เดิมอีกครั้งเพื่อยืนยัน", color = MaterialTheme.colorScheme.primary)
+            }
+        }
     )
 }
 
@@ -306,8 +193,13 @@ private fun PinKeypadScreen(
     onBack: () -> Unit,
     onComplete: (String) -> Unit,
     onForgot: (() -> Unit)? = null,
+    resetSignal: Int = 0,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     var pin by remember { mutableStateOf("") }
+
+    // เมื่อ resetSignal เปลี่ยน → ล้าง PIN
+    LaunchedEffect(resetSignal) { pin = "" }
 
     fun onNumber(n: Int) {
         if (pin.length < 6) {
@@ -316,40 +208,34 @@ private fun PinKeypadScreen(
         }
     }
 
-    fun onBackspace() {
-        if (pin.isNotEmpty()) pin = pin.dropLast(1)
-    }
+    fun onBackspace() { if (pin.isNotEmpty()) pin = pin.dropLast(1) }
 
     Column(Modifier.fillMaxSize()) {
-        // Top bar
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, start = 8.dp, end = 8.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.Filled.ArrowBack,
-                    contentDescription = "Back"
-                )
-            }
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
             Text(title, style = MaterialTheme.typography.titleMedium)
         }
 
         Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+            Modifier.fillMaxSize().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            if (showForgot) {
+                Spacer(Modifier.height(16.dp))
+                TextButton(onClick = { onForgot?.invoke() }) { Text("Forgot PIN?") }
+            }
+
+            footer?.invoke()
+
             Text(caption, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
             DotsIndicator(count = 6, filled = pin.length)
             Spacer(Modifier.height(24.dp))
 
-            // Keypad 1-9
             KeypadRow(listOf(1, 2, 3)) { onNumber(it) }
             Spacer(Modifier.height(12.dp))
             KeypadRow(listOf(4, 5, 6)) { onNumber(it) }
@@ -361,17 +247,14 @@ private fun PinKeypadScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Spacer(Modifier.size(64.dp)) // empty slot to balance grid
+                Spacer(Modifier.size(64.dp))
                 NumberKey("0") { onNumber(0) }
                 IconButton(onClick = { onBackspace() }, modifier = Modifier.size(64.dp)) {
                     Icon(Icons.Filled.Create, contentDescription = "Delete")
                 }
             }
 
-            if (showForgot) {
-                Spacer(Modifier.height(16.dp))
-                TextButton(onClick = { onForgot?.invoke() }) { Text("Forgot PIN?") }
-            }
+
         }
     }
 }
@@ -381,12 +264,10 @@ private fun DotsIndicator(count: Int, filled: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(count) { idx ->
             val color =
-                if (idx < filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                if (idx < filled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant
             Box(
-                Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(color)
+                Modifier.size(10.dp).clip(CircleShape).background(color)
             )
         }
     }
@@ -401,11 +282,7 @@ private fun KeypadRow(nums: List<Int>, onClick: (Int) -> Unit) {
 
 @Composable
 private fun NumberKey(text: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = CircleShape,
-        modifier = Modifier.size(64.dp)
-    ) {
+    OutlinedButton(onClick = onClick, shape = CircleShape, modifier = Modifier.size(64.dp)) {
         Text(text, fontSize = 20.sp, textAlign = TextAlign.Center)
     }
 }

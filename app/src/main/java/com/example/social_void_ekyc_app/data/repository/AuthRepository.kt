@@ -49,9 +49,9 @@ class AuthRepository(private val api: ApiService = ServiceLocator.api) {
         }
     }
 
-    suspend fun updatePin(jwt: String, pin: String): OpResult {
+    suspend fun updatePin(jwt: String, phonenumber: String, pin: String): OpResult {
         return try {
-            val res = api.setPin("Bearer $jwt", SetPinReq(pin, pin))
+            val res = api.setPin("Bearer $jwt", SetPinReq(phonenumber = phonenumber, pin = pin))
             OpResult(success = res.success, message = res.message)
         } catch (e: HttpException) {
             OpResult(false, ApiErrorParser.messageFrom(e))

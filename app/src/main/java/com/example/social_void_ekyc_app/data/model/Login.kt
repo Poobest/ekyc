@@ -15,7 +15,10 @@ object SessionStore {
     var hasPinForUser: Boolean? = null
     private var savedPin: String? = null
 
+    var phoneNumber: String? = null
+
     fun setPin(pin: String) { savedPin = pin; hasPinForUser = true }
     fun verifyPin(pin: String): Boolean = savedPin == pin
     fun clear() { jwt = null; hasPinForUser = null; savedPin = null }
+
 }

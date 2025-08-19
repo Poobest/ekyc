@@ -12,6 +12,7 @@ data class SignInRes(
     val success: Boolean,
     val data: SignInData
 )
+
 data class SignInData(
     val accessToken: String,
     val phonenumber: String,
@@ -24,18 +25,24 @@ data class MeRes(
     val success: Boolean,
     val data: MeData
 )
+
 data class MeData(
     val phonenumber: String,
     val setPin: Boolean,
     val updateAt: String
 )
 
-data class SetPinReq(val pin: String, val confirm_pin: String)
+data class SetPinReq(
+    val phonenumber: String,
+    val pin: String
+)
+
 data class BasicRes(
     val message: String,
     val success: Boolean,
     val data: BasicData?
 )
+
 data class BasicData(val id: String, val updatedAt: String? = null, val createdAt: String? = null)
 
 data class VerifyPinReq(val pin: String)
@@ -45,6 +52,7 @@ data class VerifyPinRes(
     val data: VerifyData? = null,
     val error: String? = null
 )
+
 data class VerifyData(val id: String, val status: String, val updatedAt: String)
 
 // ---------- Person ----------
@@ -61,6 +69,7 @@ data class PersonCreateReq(
     val BANK_NAME: String?,
     val BANK_ACCOUNT_NUMBER: String?
 )
+
 data class SocialDto(
     val facebook: String = "",
     val instagram: String = "",

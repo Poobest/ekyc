@@ -1,12 +1,18 @@
+import android.os.Build
+import androidx.annotation.RequiresExtension
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.social_void_ekyc_app.data.model.IdCard
 import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.SessionStore
 import com.example.social_void_ekyc_app.data.repository.AuthRepository
+import com.example.social_void_ekyc_app.data.repository.SessionStoreCard
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 sealed interface LoginResult {
     data class Success(val firstLogin: Boolean) : LoginResult
@@ -22,6 +28,8 @@ data class UiState(
 class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewModel() {
     private val _ui = MutableStateFlow(UiState())
     val ui = _ui.asStateFlow()
+
+    private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
     // ---------- eKYC ----------
     data class EkycUiState(
@@ -42,7 +50,13 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
     fun showPinError() { _ui.value = _ui.value.copy(pinError = true) }
     private fun clearPinError() { _ui.value = _ui.value.copy(pinError = false) }
 
+    fun resetEkycState() {
+        _ekyc.value = EkycUiState() // รีเซ็ตเป็นค่าเริ่มต้น
+    }
+
+
     // ---------- auth ----------
+    @RequiresExtension(extension = Build.VERSION_CODES.S, version = 7)
     fun login(username: String, password: String, cb: (LoginResult) -> Unit) {
         viewModelScope.launch {
             _ui.value = _ui.value.copy(loading = true, toast = null)
@@ -50,6 +64,7 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
             if (res.success) {
                 SessionStore.jwt = res.jwt
                 SessionStore.hasPinForUser = res.firstLogin != true
+                SessionStore.phoneNumber = username
                 cb(LoginResult.Success(firstLogin = res.firstLogin == true))
             } else cb(LoginResult.Failure(res.error ?: "Unknown error"))
             _ui.value = _ui.value.copy(loading = false)
@@ -58,9 +73,15 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
 
     fun createPin(pin: String, cb: (Boolean) -> Unit) {
         val jwt = SessionStore.jwt ?: return cb(false)
+        val phone = SessionStore.phoneNumber
+        if (phone.isNullOrBlank()) {
+            _ui.value = _ui.value.copy(toast = "ไม่พบหมายเลขโทรศัพท์จากการเข้าสู่ระบบ")
+            cb(false); return
+        }
+
         viewModelScope.launch {
             _ui.value = _ui.value.copy(loading = true)
-            val res = repo.updatePin(jwt, pin)   // <-- เปลี่ยนเป็น OpResult
+            val res = repo.updatePin(jwt, phone, pin)
             if (res.success) {
                 SessionStore.setPin(pin)
                 _ui.value = _ui.value.copy(loading = false)
@@ -84,6 +105,7 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
             cb(res.success)
         }
     }
+
     // ---------- eKYC actions ----------
     fun resetEkycSession() { _ekyc.value = EkycUiState() }
     fun connectReader() { _ekyc.value = _ekyc.value.copy(readerConnected = true) }
@@ -99,6 +121,7 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
             try {
                 val card = repo.readCard()
                 _ekyc.value = _ekyc.value.copy(reading = false, card = card)
+                SessionStoreCard.lastCard = card    // <— บรรทัดใหม่
                 cb(true)
             } catch (e: Exception) {
                 _ekyc.value = _ekyc.value.copy(reading = false, readError = e.message ?: "อ่านบัตรไม่สำเร็จ")
@@ -108,16 +131,42 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
     }
 
     fun savePayout(method: PayoutMethod) {
-        val jwt = SessionStore.jwt ?: return
         viewModelScope.launch {
-            _ekyc.value = _ekyc.value.copy(saving = true, saveOk = null, saveMessage = null)
-            val res = repo.savePayout(jwt, method)
-            _ekyc.value = _ekyc.value.copy(
-                saving = false,
-                saveOk = res.success,
-                saveMessage = res.message,
-                sessionCompleted = res.success
-            )
+            try {
+                // เริ่มการบันทึก
+                _ekyc.value = _ekyc.value.copy(saving = true, saveOk = null)
+
+                // จำลองการส่งข้อมูลไป API
+                delay(2000) // จำลองการรอ network response 2 วินาที
+
+                // จำลองการตอบกลับจาก API
+                val success = Random.nextBoolean() // สุ่มผลลัพธ์ 50/50
+
+                if (success) {
+                    // บันทึกสำเร็จ
+                    _ekyc.value = _ekyc.value.copy(
+                        saving = false,
+                        saveOk = true,
+                    )
+                    _toasts.tryEmit("บันทึกข้อมูลสำเร็จ!")
+                } else {
+                    // บันทึกล้มเหลว
+                    _ekyc.value = _ekyc.value.copy(
+                        saving = false,
+                        saveOk = false
+                    )
+                    _toasts.tryEmit("เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง")
+                }
+
+            } catch (e: Exception) {
+                // จัดการ error
+                _ekyc.value = _ekyc.value.copy(
+                    saving = false,
+                    saveOk = false
+                )
+                _toasts.tryEmit("เกิดข้อผิดพลาดในการเชื่อมต่อ")
+            }
         }
     }
+
 }
