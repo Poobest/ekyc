@@ -45,7 +45,11 @@ data class BasicRes(
 
 data class BasicData(val id: String, val updatedAt: String? = null, val createdAt: String? = null)
 
-data class VerifyPinReq(val pin: String)
+data class VerifyPinReq(
+    val phonenumber: String,
+    val pincode: String
+)
+
 data class VerifyPinRes(
     val message: String,
     val success: Boolean,

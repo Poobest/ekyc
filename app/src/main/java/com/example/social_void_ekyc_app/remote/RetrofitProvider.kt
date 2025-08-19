@@ -12,7 +12,12 @@ import java.util.concurrent.TimeUnit
 object RetrofitProvider {
     // TODO เปลี่ยนเป็นของจริง
 //    private const val BASE_URL = "http://localhost:3000/"
-    private const val BASE_URL = "http://10.0.2.2:3000"
+//    private const val BASE_URL = "http://10.0.2.2:3000"
+
+    private const val BASE_URL = "http://192.168.100.15:3000"
+
+
+
 
 
     private val gson = GsonBuilder().setLenient().create()

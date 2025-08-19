@@ -7,6 +7,7 @@ import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.SessionStore
 import com.example.social_void_ekyc_app.data.repository.AuthRepository
 import com.example.social_void_ekyc_app.data.repository.SessionStoreCard
+import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,15 +95,22 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
     }
 
     fun verifyPin(pin: String, cb: (Boolean) -> Unit) {
-        val jwt = SessionStore.jwt ?: return cb(false)
+        val phone = SessionStore.phoneNumber
+        val jwt = SessionStore.jwt
+        if (phone.isNullOrBlank()) {
+            _ui.value = _ui.value.copy(toast = "ไม่พบหมายเลขโทรศัพท์จากการเข้าสู่ระบบ", pinError = true)
+            cb(false); return
+        }
         viewModelScope.launch {
-            _ui.value = _ui.value.copy(loading = true, pinError = false)
-            val res = repo.verifyPin(jwt, pin)   // <-- OpResult
+            _ui.value = _ui.value.copy(loading = true, pinError = false, toast = null)
+            val res = repo.verifyPin(jwt, phone, pin)
             _ui.value = _ui.value.copy(loading = false)
-            if (!res.success) {
+            if (res.success) {
+                cb(true)
+            } else {
                 _ui.value = _ui.value.copy(pinError = true, toast = res.message ?: "PIN ไม่ถูกต้อง")
+                cb(false)
             }
-            cb(res.success)
         }
     }
 
@@ -169,4 +177,18 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
         }
     }
 
+
+    fun createPerson(req: PersonCreateReq) {
+        val jwt = SessionStore.jwt ?: return
+        viewModelScope.launch {
+            _ekyc.value = _ekyc.value.copy(saving = true, saveOk = null, saveMessage = null)
+            val res = repo.personCreate(jwt, req)
+            _ekyc.value = _ekyc.value.copy(
+                saving = false,
+                saveOk = res.success,
+                saveMessage = res.message,
+                sessionCompleted = res.success
+            )
+        }
+    }
 }

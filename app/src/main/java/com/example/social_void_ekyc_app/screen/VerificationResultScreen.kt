@@ -40,10 +40,16 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun VerificationResultScreen(
     isSuccess: Boolean,
+    message: String?,
     onStartNewSession: () -> Unit,
     onRetryVerification: () -> Unit,
     onBackToHome: () -> Unit
 ) {
+
+    val desc = message?.takeIf { it.isNotBlank() } ?: run {
+        if (isSuccess) "Verification completed." else "Verification failed."
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Color(0xFFF8F9FA)
@@ -126,17 +132,12 @@ fun VerificationResultScreen(
 
                         // Description
                         Text(
-                            text = if (isSuccess) {
-                                "Your identity has been successfully verified. You can now proceed with the next steps."
-                            } else {
-                                "We couldn't verify your identity. The photo on your ID doesn't seem to match your selfie. Please try again."
-                            },
+                            text = desc,
                             fontSize = 14.sp,
                             color = Color(0xFF666666),
                             textAlign = TextAlign.Center,
                             lineHeight = 20.sp
                         )
-
                         Spacer(modifier = Modifier.height(48.dp))
 
                         // Primary Button
@@ -186,11 +187,13 @@ fun VerificationResultScreen(
 // Success Screen Component
 @Composable
 fun VerificationSuccessScreen(
+    message: String?,
     onStartNewSession: () -> Unit,
     onBackToHome: () -> Unit
 ) {
     VerificationResultScreen(
         isSuccess = true,
+        message = message,
         onStartNewSession = onStartNewSession,
         onRetryVerification = { }, // Not used for success
         onBackToHome = onBackToHome
@@ -200,11 +203,13 @@ fun VerificationSuccessScreen(
 // Failed Screen Component
 @Composable
 fun VerificationFailedScreen(
+    message: String?,
     onRetryVerification: () -> Unit,
     onBackToHome: () -> Unit
 ) {
     VerificationResultScreen(
         isSuccess = false,
+        message = message,
         onStartNewSession = { }, // Not used for failed
         onRetryVerification = onRetryVerification,
         onBackToHome = onBackToHome
@@ -216,6 +221,7 @@ fun VerificationFailedScreen(
 @Composable
 fun VerificationSuccessPreview() {
     VerificationSuccessScreen(
+        message = "Person verified successfully",
         onStartNewSession = {
 
         },
@@ -227,6 +233,7 @@ fun VerificationSuccessPreview() {
 @Composable
 fun VerificationFailedPreview() {
     VerificationFailedScreen(
+        message = "Person already exists",
         onRetryVerification = { },
         onBackToHome = { }
     )

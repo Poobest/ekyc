@@ -48,6 +48,11 @@ import com.example.social_void_ekyc_app.data.model.ThaiBanks
 import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
+import com.example.social_void_ekyc_app.remote.dto.SocialDto
+import com.example.social_void_ekyc_app.util.PersonRequestFactory
+import com.example.social_void_ekyc_app.utills.Prefs
 
 // Helper function สำหรับแปลงวันที่
 private fun formatThaiDate(dateString: String): String {
@@ -76,11 +81,14 @@ private fun ByteArray.toImageBitmap(): ImageBitmap? {
 fun EkycResultScreen(
     cardData: ThaiIdCardData? = null,
     state: EkycUiState,
-    onConfirm: (PayoutMethod) -> Unit,
+    onConfirm: (PersonCreateReq) -> Unit,
     onClose: () -> Unit,
     onSimRemoveCard: () -> Unit,
     onNavigateToResult: (Boolean) -> Unit
 ) {
+    val ctx = LocalContext.current
+    val loginPhone = Prefs.getPhone(ctx) ?: ""
+
     var method by remember { mutableStateOf<String?>(null) } // "pp" or "bank"
     var phone by remember { mutableStateOf("") }
     var bankExpanded by remember { mutableStateOf(false) }
@@ -470,13 +478,16 @@ fun EkycResultScreen(
                 // Confirm & Send Button
                 Button(
                     onClick = {
-                        when (method) {
-                            "pp" -> onConfirm(PayoutMethod.PromptPay(phone))
-                            "bank" -> onConfirm(PayoutMethod.Bank(bankCode, account))
-                            else -> {
-                                // No method selected, button should be disabled
-                            }
+                        if (cardData == null) return@Button
+
+                        if (cardData == null) return@Button
+
+                        val req = when (method) {
+                            "pp"   -> PersonRequestFactory.makePromptPayReq(cardData, loginPhone, phone)
+                            "bank" -> PersonRequestFactory.makeBankReq(cardData, loginPhone, bankCode, account)
+                            else   -> null
                         }
+                        req?.let { onConfirm(it) }
                     },
                     modifier = Modifier
                         .fillMaxWidth()

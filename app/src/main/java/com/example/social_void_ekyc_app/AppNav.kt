@@ -134,11 +134,17 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
         }
 
         composable(Route.EnterPin.path) {
+            val ui = appVm.ui.collectAsState().value
             EnterPinScreen(
-                onSubmit = {
-                    nav.navigate(Route.Home.path) {
-                        popUpTo(0)
-                        launchSingleTop = true
+                errorText = ui.toast,
+                loading = ui.loading,
+                onSubmit = { pin ->
+                    appVm.verifyPin(pin) { ok ->
+                        if (ok) {
+                            nav.navigate(Route.Home.path) {
+                                popUpTo(0); launchSingleTop = true
+                            }
+                        }
                     }
                 },
                 onForgot = { /* TODO */ },
@@ -254,7 +260,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                     EkycResultScreen(
                         cardData = cardData,
                         state = ekyc,
-                        onConfirm = { method -> appVm.savePayout(method) }, // เรียกใช้ AppViewModel
+                        onConfirm = { req -> appVm.createPerson(req) },
                         onClose = {
                             ekycViewModel.clearError()
                             nav.navigate(Route.Home.path) {
@@ -360,8 +366,10 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
         // VerificationResult
         composable("${Route.VerificationResult.path}/{isSuccess}") { backStackEntry ->
             val isSuccess = backStackEntry.arguments?.getString("isSuccess")?.toBoolean() ?: false
+            val ekycState = appVm.ekyc.collectAsState().value
             VerificationResultScreen(
                 isSuccess = isSuccess,
+                message = ekycState.saveMessage,
                 onRetryVerification = {
                     // Retry Verification - กลับไปหน้า EkycWait พร้อม set card as used
                     appVm.resetEkycState()

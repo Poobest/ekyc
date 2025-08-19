@@ -67,15 +67,19 @@ class MockApiService : ApiService {
 
     @RequiresApi(Build.VERSION_CODES.O)
     override suspend fun verifyPin(token: String, body: VerifyPinReq): VerifyPinRes {
-        val ok = body.pin == "123456"
+        val ok = body.pincode == "123456" && body.phonenumber.isNotBlank()
         return if (ok) {
             VerifyPinRes(
                 message = "Verify successfully",
                 success = true,
-                data = VerifyData(id = token.takeLast(10), status = "ACTIVE", updatedAt = nowIso())
+                data = VerifyData(
+                    id = body.phonenumber,
+                    status = "ACTIVE",
+                    updatedAt = nowIso()
+                )
             )
         } else {
-            VerifyPinRes(message = "Pin incorrect", success = false, error = "PIN_INCORRECT")
+            VerifyPinRes(message = "PIN incorrect", success = false, error = "PIN_INCORRECT")
         }
     }
 

@@ -29,12 +29,16 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier.size(80.dp).background(Color(0xFFE3F2FD), CircleShape),
+                modifier = Modifier
+                    .size(80.dp)
+                    .background(Color(0xFFE3F2FD), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -90,7 +94,10 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { /* TODO */ }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF2196F3))) {
+                TextButton(
+                    onClick = { /* TODO */ },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF2196F3))
+                ) {
                     Text("Forgot password?", fontSize = 14.sp)
                 }
             }
@@ -100,21 +107,38 @@ fun LoginScreen(ui: UiState, onLogin: (String, String) -> Unit) {
             Button(
                 onClick = { onLogin(username, password) },
                 enabled = !ui.loading,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2196F3), contentColor = Color.White),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2196F3),
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = if (ui.loading) "Loading..." else "Login", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    text = if (ui.loading) "Loading..." else "Login",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
 
             if (ui.toast != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(text = ui.toast!!, color = Color(0xFFFF5722), fontSize = 14.sp, textAlign = TextAlign.Center)
+                Text(
+                    text = ui.toast!!,
+                    color = Color(0xFFFF5722),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
                 Text(text = "Don't have an account? ", color = Color(0xFF666666), fontSize = 14.sp)
                 TextButton(
                     onClick = { /* TODO */ },
@@ -174,14 +198,37 @@ fun CreatePinScreen(onSubmit: (String) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-fun EnterPinScreen(onSubmit: (String) -> Unit, onForgot: () -> Unit, onBack: () -> Unit) {
+fun EnterPinScreen(
+    onSubmit: (String) -> Unit, onForgot: () -> Unit, onBack: () -> Unit, errorText: String? = null,
+    loading: Boolean = false
+) {
+
+    var resetTick by remember { mutableStateOf(0) }
+    LaunchedEffect(errorText) {
+        if (!errorText.isNullOrBlank()) {
+            resetTick++              // สั่ง PinKeypadScreen เคลียร์ PIN
+        }
+    }
+
     PinKeypadScreen(
         title = "Enter PIN",
-        caption = "Please enter your 6-digit PIN.",
+        caption = if (loading) "Verifying..." else "Please enter your 6-digit PIN.",
         showForgot = true,
         onBack = onBack,
         onForgot = onForgot,
-        onComplete = onSubmit
+        onComplete = onSubmit,
+        footer = {
+            if (!errorText.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = errorText,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            }
+        },
+        resetSignal = resetTick,
+        enabled = !loading
     )
 }
 
@@ -195,6 +242,7 @@ private fun PinKeypadScreen(
     onForgot: (() -> Unit)? = null,
     resetSignal: Int = 0,
     footer: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true
 ) {
     var pin by remember { mutableStateOf("") }
 
@@ -208,19 +256,30 @@ private fun PinKeypadScreen(
         }
     }
 
-    fun onBackspace() { if (pin.isNotEmpty()) pin = pin.dropLast(1) }
+    fun onBackspace() {
+        if (pin.isNotEmpty()) pin = pin.dropLast(1)
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, start = 8.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.Filled.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
             Text(title, style = MaterialTheme.typography.titleMedium)
         }
 
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -267,7 +326,10 @@ private fun DotsIndicator(count: Int, filled: Int) {
                 if (idx < filled) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant
             Box(
-                Modifier.size(10.dp).clip(CircleShape).background(color)
+                Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(color)
             )
         }
     }

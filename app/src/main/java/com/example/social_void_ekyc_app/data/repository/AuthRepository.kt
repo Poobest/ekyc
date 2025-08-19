@@ -62,9 +62,10 @@ class AuthRepository(private val api: ApiService = ServiceLocator.api) {
         }
     }
 
-    suspend fun verifyPin(jwt: String, pin: String): OpResult {
+    suspend fun verifyPin(jwt: String?, phone: String, pin: String): OpResult {
         return try {
-            val res = api.verifyPin("Bearer $jwt", VerifyPinReq(pin))
+            val token = jwt?.let { "Bearer $it" } ?: ""   // ถ้าไม่มี jwt ก็ส่ง empty header ไป
+            val res = api.verifyPin(token, VerifyPinReq(phonenumber = phone, pincode = pin))
             OpResult(success = res.success, message = res.message)
         } catch (e: HttpException) {
             OpResult(false, ApiErrorParser.messageFrom(e))
@@ -74,7 +75,6 @@ class AuthRepository(private val api: ApiService = ServiceLocator.api) {
             OpResult(false, e.message ?: "Unexpected error")
         }
     }
-
     // -------- eKYC / Person --------
     suspend fun readCard(): IdCard = api.readCardDemo()
 
@@ -119,6 +119,19 @@ class AuthRepository(private val api: ApiService = ServiceLocator.api) {
     suspend fun personVerify(jwt: String): SaveResponse {
         return try {
             val res = api.personVerify("Bearer $jwt")
+            SaveResponse(success = res.success, message = res.message)
+        } catch (e: HttpException) {
+            SaveResponse(false, ApiErrorParser.messageFrom(e))
+        } catch (e: IOException) {
+            SaveResponse(false, "Network error: ${e.message ?: "connection problem"}")
+        } catch (e: Throwable) {
+            SaveResponse(false, e.message ?: "Unexpected error")
+        }
+    }
+
+    suspend fun personCreate(jwt: String, req: PersonCreateReq): SaveResponse {
+        return try {
+            val res = api.personCreate("Bearer $jwt", req)
             SaveResponse(success = res.success, message = res.message)
         } catch (e: HttpException) {
             SaveResponse(false, ApiErrorParser.messageFrom(e))
