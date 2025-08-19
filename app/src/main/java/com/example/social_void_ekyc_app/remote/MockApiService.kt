@@ -99,15 +99,23 @@ class MockApiService : ApiService {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    override suspend fun personVerify(token: String): PersonVerifyRes {
-        // เดโม่: ถ้ามีคนในระบบแล้วถือว่า “verified”, ถ้าไม่มี -> not found
-        return if (createdPersons.isEmpty()) {
-            PersonVerifyRes(message = "Person not found", success = false, error = "PERSON_NOT_FOUND")
-        } else {
-            PersonVerifyRes(
+    override suspend fun personVerify(token: String, body: PersonVerifyReq): PersonVerifyRes {
+        // rule จำลองง่าย ๆ: ลงท้ายด้วย 8 -> success, 9 -> verified (fail), อย่างอื่น -> not found
+        return when {
+            body.id.endsWith("8") -> PersonVerifyRes(
                 message = "Person verify successfully",
                 success = true,
-                data = BasicData(id = createdPersons.first(), updatedAt = nowIso())
+                data = PersonVerifyData(id = body.id, updatedAt = nowIso())
+            )
+            body.id.endsWith("9") -> PersonVerifyRes(
+                message = "Person verified",
+                success = false,
+                error = "PERSON_VERIFIED"
+            )
+            else -> PersonVerifyRes(
+                message = "Person not found",
+                success = false,
+                error = "PERSON_NOT_FOUND"
             )
         }
     }

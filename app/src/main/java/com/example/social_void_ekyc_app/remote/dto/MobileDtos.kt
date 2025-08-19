@@ -87,9 +87,22 @@ data class PersonCreateRes(
     val data: BasicData?
 )
 
+data class PersonVerifyReq(
+    val id: String,
+    val firstname_th: String,
+    val lastname_th: String,
+    val firstname_en: String,
+    val lastname_en: String
+)
+
+data class PersonVerifyData(
+    val id: String?,
+    val updatedAt: String?
+)
+
 data class PersonVerifyRes(
     val message: String,
     val success: Boolean,
-    val data: BasicData? = null,
+    val data: PersonVerifyData? = null,
     val error: String? = null
 )

@@ -5,9 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.example.social_void_ekyc_app.data.model.IdCard
 import com.example.social_void_ekyc_app.data.model.PayoutMethod
 import com.example.social_void_ekyc_app.data.model.SessionStore
+import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 import com.example.social_void_ekyc_app.data.repository.AuthRepository
 import com.example.social_void_ekyc_app.data.repository.SessionStoreCard
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
+import com.example.social_void_ekyc_app.remote.dto.PersonVerifyReq
+import com.example.social_void_ekyc_app.util.PersonRequestFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +41,7 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
         val cardInserted: Boolean = false,
         val reading: Boolean = false,
         val card: IdCard? = null,
-        val readError: String? = null,        // <— สำคัญ: ฟิลด์นี้ต้องมี
+        val readError: String? = null,
         val saving: Boolean = false,
         val saveOk: Boolean? = null,
         val saveMessage: String? = null,
@@ -189,6 +192,23 @@ class AppViewModel(private val repo: AuthRepository = AuthRepository()) : ViewMo
                 saveMessage = res.message,
                 sessionCompleted = res.success
             )
+        }
+    }
+
+
+    fun verifyPersonFromCard(card: ThaiIdCardData, cb: (Boolean) -> Unit) {
+        val jwt = SessionStore.jwt ?: return cb(false)
+        val req = PersonRequestFactory.makeVerifyReq(card)
+
+        viewModelScope.launch {
+            _ekyc.value = _ekyc.value.copy(saving = true, saveOk = null, saveMessage = null)
+            val res = repo.personVerify(jwt, req)
+            _ekyc.value = _ekyc.value.copy(
+                saving = false,
+                saveOk = res.success,
+                saveMessage = res.message
+            )
+            cb(res.success)
         }
     }
 }

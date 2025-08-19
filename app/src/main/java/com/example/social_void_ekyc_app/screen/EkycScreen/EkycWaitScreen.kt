@@ -30,11 +30,11 @@ import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EkycWaitScreen(
-    ekycViewModel: EkycViewModel? = null, // เพิ่ม parameter นี้
+    ekycViewModel: EkycViewModel? = null,
     onBack: () -> Unit,
     onCardReadSuccess: (ThaiIdCardData) -> Unit
 ) {
-    val viewModel = ekycViewModel ?: viewModel<EkycViewModel>() // ใช้ ViewModel ที่ส่งมา หรือสร้างใหม่
+    val viewModel = ekycViewModel ?: viewModel<EkycViewModel>()
     val readerState by viewModel.state.collectAsState()
     val context = LocalContext.current
 

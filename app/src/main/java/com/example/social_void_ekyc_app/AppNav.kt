@@ -63,6 +63,8 @@ sealed class Route(val path: String) {
     data object Home : Route("home")
     data object EKycWait : Route("ekyc_wait")
     data object EKycResult : Route("ekyc_result")
+
+    object CheckWait : Route("check_wait")
     data object VerificationResult : Route("verification-result")
 }
 
@@ -156,7 +158,7 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
             val ctx = LocalContext.current
             HomeScreen(
                 onClickEKyc = { nav.navigate(Route.EKycWait.path) },
-                onClickCheckStatus = { /* TODO 3.2 */ },
+                onClickCheckStatus = { nav.navigate(Route.CheckWait.path) },
                 onLogout = {
                     // ล้างข้อมูล session/prefs แล้วกลับหน้า Login
                    Prefs.clear(ctx)
@@ -361,6 +363,20 @@ fun AppNav(appVm: AppViewModel, nav: NavHostController = rememberNavController()
                     }
                 }
             }
+        }
+
+        composable(Route.CheckWait.path) {
+            EkycWaitScreen(
+                onBack = { nav.popBackStack() },
+                onCardReadSuccess = { cardData ->
+                    // อ่านบัตรสำเร็จ -> verify ทันที
+                    appVm.verifyPersonFromCard(cardData) { isOk ->
+                        nav.navigate("${Route.VerificationResult.path}/$isOk") {
+                            popUpTo(Route.Home.path)
+                        }
+                    }
+                }
+            )
         }
 
         // VerificationResult

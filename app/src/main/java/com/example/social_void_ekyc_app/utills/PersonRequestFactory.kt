@@ -2,6 +2,7 @@ package com.example.social_void_ekyc_app.util
 
 import com.example.social_void_ekyc_app.data.model.ThaiIdCardData
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
+import com.example.social_void_ekyc_app.remote.dto.PersonVerifyReq
 import com.example.social_void_ekyc_app.remote.dto.SocialDto
 
 object PersonRequestFactory {
@@ -75,4 +76,17 @@ object PersonRequestFactory {
             BANK_ACCOUNT_NUMBER = accountNo
         )
     }
+
+    fun makeVerifyReq(card: ThaiIdCardData): PersonVerifyReq {
+        val (firstTh, lastTh) = splitThaiName(card.thName)
+        val (firstEn, lastEn) = splitEnName(card.enName)
+        return PersonVerifyReq(
+            id = card.cid,
+            firstname_th = firstTh,
+            lastname_th = lastTh,
+            firstname_en = firstEn,
+            lastname_en = lastEn
+        )
+    }
+
 }

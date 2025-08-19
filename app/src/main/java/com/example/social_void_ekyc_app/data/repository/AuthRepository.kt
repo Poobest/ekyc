@@ -12,6 +12,8 @@ import com.example.social_void_ekyc_app.remote.ApiErrorParser
 import com.example.social_void_ekyc_app.remote.ApiService
 import com.example.social_void_ekyc_app.remote.ServiceLocator
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
+import com.example.social_void_ekyc_app.remote.dto.PersonVerifyReq
+import com.example.social_void_ekyc_app.remote.dto.PersonVerifyRes
 import com.example.social_void_ekyc_app.remote.dto.SetPinReq
 import com.example.social_void_ekyc_app.remote.dto.SignInReq
 import com.example.social_void_ekyc_app.remote.dto.SocialDto
@@ -116,9 +118,9 @@ class AuthRepository(private val api: ApiService = ServiceLocator.api) {
         }
     }
 
-    suspend fun personVerify(jwt: String): SaveResponse {
+    suspend fun personVerify(jwt: String, req: PersonVerifyReq): SaveResponse {
         return try {
-            val res = api.personVerify("Bearer $jwt")
+            val res: PersonVerifyRes = api.personVerify("Bearer $jwt", req)
             SaveResponse(success = res.success, message = res.message)
         } catch (e: HttpException) {
             SaveResponse(false, ApiErrorParser.messageFrom(e))
@@ -128,7 +130,6 @@ class AuthRepository(private val api: ApiService = ServiceLocator.api) {
             SaveResponse(false, e.message ?: "Unexpected error")
         }
     }
-
     suspend fun personCreate(jwt: String, req: PersonCreateReq): SaveResponse {
         return try {
             val res = api.personCreate("Bearer $jwt", req)

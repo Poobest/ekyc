@@ -6,6 +6,7 @@ import com.example.social_void_ekyc_app.remote.dto.HealthDto
 import com.example.social_void_ekyc_app.remote.dto.MeRes
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateReq
 import com.example.social_void_ekyc_app.remote.dto.PersonCreateRes
+import com.example.social_void_ekyc_app.remote.dto.PersonVerifyReq
 import com.example.social_void_ekyc_app.remote.dto.PersonVerifyRes
 import com.example.social_void_ekyc_app.remote.dto.SetPinReq
 import com.example.social_void_ekyc_app.remote.dto.SignInReq
@@ -50,7 +51,8 @@ interface ApiService {
 
     @POST("person/verify")
     suspend fun personVerify(
-        @Header("Authorization") token: String
+        @Header("Authorization") token: String,
+        @Body body: PersonVerifyReq
     ): PersonVerifyRes
 
     // (Optional) สำหรับเดโม่เดิมที่อ่านบัตรในแอปเอง
